@@ -45,6 +45,9 @@ public sealed class SettingsPanel : MonoBehaviour
     [SerializeField] private string waitingForKeyText = "Press a key... (Esc cancels)";
     [SerializeField, Tooltip("Actions not offered for rebinding (pointer motion).")]
     private string[] hiddenActions = { "Look", "InventoryScroll" };
+    [SerializeField, Tooltip("Mouse Sensitivity slider (a multiplier of PlayerLook's base sensitivity), above the key rows.")]
+    private Slider mouseSensitivitySlider;
+    [SerializeField] private Text mouseSensitivityValueText;
 
     [Header("Graphics")]
     [SerializeField] private Dropdown resolutionDropdown;
@@ -186,6 +189,17 @@ public sealed class SettingsPanel : MonoBehaviour
         }
         if (cameraBobToggle != null)
             cameraBobToggle.onValueChanged.AddListener(value => GameSettings.CameraBob = value);
+        if (mouseSensitivitySlider != null)
+        {
+            mouseSensitivitySlider.wholeNumbers = false;
+            mouseSensitivitySlider.minValue = GameSettings.MinMouseSensitivity;
+            mouseSensitivitySlider.maxValue = GameSettings.MaxMouseSensitivity;
+            mouseSensitivitySlider.onValueChanged.AddListener(value =>
+            {
+                GameSettings.MouseSensitivity = value;
+                RefreshGraphicsTexts();
+            });
+        }
         if (brightnessSlider != null)
         {
             brightnessSlider.wholeNumbers = false;
@@ -229,6 +243,7 @@ public sealed class SettingsPanel : MonoBehaviour
         SetSlider(jumpscareSlider, GameSettings.GetVolume(AudioChannel.Jumpscare));
         SetSlider(pixelSlider, GameSettings.PixelationLevelForHeight(GameSettings.PixelHeight));
         SetSlider(brightnessSlider, GameSettings.Brightness);
+        SetSlider(mouseSensitivitySlider, GameSettings.MouseSensitivity);
         if (cameraBobToggle != null)
             cameraBobToggle.SetIsOnWithoutNotify(GameSettings.CameraBob);
         if (resolutionDropdown != null)
@@ -304,6 +319,8 @@ public sealed class SettingsPanel : MonoBehaviour
 
     private void RefreshGraphicsTexts()
     {
+        if (mouseSensitivityValueText != null)
+            mouseSensitivityValueText.text = GameSettings.MouseSensitivity.ToString("0.00") + "x";
         if (pixelValueText != null)
             pixelValueText.text = GameSettings.PixelationLevelForHeight(GameSettings.PixelHeight).ToString();
         if (brightnessValueText != null)
@@ -314,6 +331,9 @@ public sealed class SettingsPanel : MonoBehaviour
     }
 
     // ---------------------------------------------------------------- controls
+
+    public Slider MouseSensitivitySlider => mouseSensitivitySlider;
+    public string MouseSensitivityText => mouseSensitivityValueText != null ? mouseSensitivityValueText.text : null;
 
     private void BuildBindingRows()
     {

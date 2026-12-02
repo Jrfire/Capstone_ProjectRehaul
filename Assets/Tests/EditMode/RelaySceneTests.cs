@@ -1,18 +1,17 @@
 using System.Linq;
 using Mirror;
-using Mirror.FizzySteam;
 using NUnit.Framework;
-using Steamworks;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
-public sealed class SteamSceneTests
+public sealed class RelaySceneTests
 {
     [Test]
-    public void BaseHasSteamTransportSixSpawnsAndAnInviteTerminal()
+    public void BaseHasRelayTransportSixSpawnsAndAJoinCodeTerminal()
     {
         Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/Base.unity", OpenSceneMode.Additive);
         try
@@ -24,12 +23,9 @@ public sealed class SteamSceneTests
             Assert.That(manager.name, Is.EqualTo("NetworkManager"));
             Assert.That(manager, Is.TypeOf<SteamNetworkManager>());
             Assert.That(manager.GetComponent<NetworkManagerHUD>().enabled, Is.True);
-            Assert.That(manager.GetComponent<SteamSession>().enabled, Is.True);
-            Assert.That(manager.transport, Is.SameAs(manager.GetComponent<FizzySteamworks>()));
+            Assert.That(manager.GetComponent<RelaySession>().enabled, Is.True);
+            Assert.That(manager.transport, Is.SameAs(manager.GetComponent<RelayTransport>()));
             Assert.That(manager.GetComponents<Transport>().Length, Is.EqualTo(1));
-            Assert.That(manager.GetComponent<FizzySteamworks>().Channels,
-                Is.EqualTo(new[] { EP2PSend.k_EP2PSendReliable, EP2PSend.k_EP2PSendUnreliableNoDelay }));
-            Assert.That(manager.GetComponent<FizzySteamworks>().UseNextGenSteamNetworking, Is.True);
             Assert.That(manager.maxConnections, Is.EqualTo(6));
             Assert.That(manager.autoCreatePlayer, Is.True);
             Assert.That(manager.playerSpawnMethod, Is.EqualTo(PlayerSpawnMethod.RoundRobin));
@@ -50,8 +46,8 @@ public sealed class SteamSceneTests
                         Is.GreaterThan(0.7f), "Player capsules must not overlap at their initial spawns.");
             }
 
-            SteamInviteInteractable terminal = roots.SelectMany(root =>
-                root.GetComponentsInChildren<SteamInviteInteractable>(true)).Single();
+            InviteCodeInteractable terminal = roots.SelectMany(root =>
+                root.GetComponentsInChildren<InviteCodeInteractable>(true)).Single();
             Assert.That(terminal.GetComponent<Collider>().isTrigger, Is.False);
             Camera[] cameras = roots.SelectMany(root => root.GetComponentsInChildren<Camera>(true)).ToArray();
             Assert.That(cameras.Where(camera => camera.GetComponentInParent<NetworkIdentity>() == null), Is.Empty);
@@ -88,41 +84,61 @@ public sealed class SteamSceneTests
         Assert.That(interaction.FindProperty("useDistance").floatValue, Is.EqualTo(3.5f));
     }
 
-    [TestCase("+connect 76561198000000001", true)]
-    [TestCase("  +connect   76561198000000001  ", true)]
-    [TestCase(null, false)]
-    [TestCase("", false)]
-    [TestCase("+connect localhost", false)]
-    [TestCase("+connect 0", false)]
-    [TestCase("+connect -1", false)]
-    [TestCase("+connect 18446744073709551616", false)]
-    [TestCase("76561198000000001", false)]
-    [TestCase("+connect 76561198000000001 extra", false)]
-    [TestCase("+connect", false)]
-    public void InviteConnectStringsAcceptOnlyValidSteamUserIds(string value, bool valid)
+    [TestCase("ABC123", "ABC123")]
+    [TestCase("  abc123 ", "ABC123")]
+    [TestCase("AB12CD34", "AB12CD34")]
+    [TestCase(null, null)]
+    [TestCase("", null)]
+    [TestCase("AB12", null)]
+    [TestCase("ABC-123", null)]
+    [TestCase("ABC 123", null)]
+    [TestCase("ABCDEFGHIJKLM", null)]
+    public void JoinCodesAreTrimmedUpperCasedAndValidated(string value, string expected)
     {
-        Assert.That(SteamSession.TryParseConnectString(value, out string hostId), Is.EqualTo(valid));
-        Assert.That(hostId, Is.EqualTo(valid ? "76561198000000001" : null));
-    }
-
-    [TestCase("rehaul_v1", "76561198000000001", 76561198000000001ul, true)]
-    [TestCase("another_spacewar_game", "76561198000000001", 76561198000000001ul, false)]
-    [TestCase("", "76561198000000001", 76561198000000001ul, false)]
-    [TestCase("rehaul_v1", "localhost", 76561198000000001ul, false)]
-    [TestCase("rehaul_v1", "76561198000000001", 76561198000000002ul, false)]
-    public void LobbyMetadataRequiresThisProjectAndTheOriginalHost(string project, string host, ulong owner, bool valid)
-    {
-        Assert.That(SteamSession.TryParseLobbyHost(project, host, owner, out string hostId), Is.EqualTo(valid));
-        Assert.That(hostId, Is.EqualTo(valid ? host : null));
+        Assert.That(RelaySession.TryNormalizeJoinCode(value, out string code), Is.EqualTo(expected != null));
+        Assert.That(code, Is.EqualTo(expected));
     }
 
     [Test]
-    public void LobbyIdsUseSteamLobbyIdsNotPlayerIds()
+    public void MainMenuHasJoinPopupProfilesVersionAndSensitivity()
     {
-        var lobby = new CSteamID(new AccountID_t(1234), (uint)EChatSteamIDInstanceFlags.k_EChatInstanceFlagLobby,
-            EUniverse.k_EUniversePublic, EAccountType.k_EAccountTypeChat);
-        Assert.That(SteamSession.IsValidLobbyId(lobby.m_SteamID), Is.True);
-        Assert.That(SteamSession.IsValidLobbyId(76561198000000001ul), Is.False);
-        Assert.That(SteamSession.IsValidLobbyId(0), Is.False);
+        Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity", OpenSceneMode.Additive);
+        try
+        {
+            MainMenuScreen screen = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<MainMenuScreen>(true)).Single();
+            var so = new SerializedObject(screen);
+            foreach (string field in new[] { "joinPanel", "joinCodeField", "joinConnectButton", "joinBackButton", "joinStatusText", "versionText" })
+                Assert.That(so.FindProperty(field).objectReferenceValue, Is.Not.Null, field);
+            Assert.That(so.FindProperty("nameField"), Is.Null, "Names come from profiles now.");
+            var version = (Text)so.FindProperty("versionText").objectReferenceValue;
+            Assert.That(version.rectTransform.anchorMin, Is.EqualTo(Vector2.zero), "The version sits bottom left.");
+
+            ProfileMenu profiles = screen.GetComponent<ProfileMenu>();
+            Assert.That(profiles, Is.Not.Null);
+            var profileSo = new SerializedObject(profiles);
+            foreach (string field in new[] { "profileButton", "profileButtonText", "profilesPopup", "newButton", "renameButton",
+                         "deleteButton", "deleteText", "closeButton", "namePopup", "nameTitleText", "nameInput",
+                         "nameConfirmButton", "nameCancelButton", "nameStatusText" })
+                Assert.That(profileSo.FindProperty(field).objectReferenceValue, Is.Not.Null, field);
+            SerializedProperty rows = profileSo.FindProperty("profileRows");
+            Assert.That(rows.arraySize, Is.EqualTo(PlayerProfiles.MaxProfiles));
+            for (int index = 0; index < rows.arraySize; index++)
+                Assert.That(rows.GetArrayElementAtIndex(index).objectReferenceValue, Is.Not.Null);
+            var button = (Button)profileSo.FindProperty("profileButton").objectReferenceValue;
+            Assert.That(((RectTransform)button.transform).anchorMin, Is.EqualTo(new Vector2(1f, 0f)), "The profile button sits bottom right.");
+            Assert.That(scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<ServicesBootstrap>(true)).Count(), Is.EqualTo(1));
+        }
+        finally
+        {
+            EditorSceneManager.CloseScene(scene, true);
+        }
+
+        var settings = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/PREFABS/SettingsPanel.prefab").GetComponent<SettingsPanel>();
+        var settingsSo = new SerializedObject(settings);
+        var slider = (Slider)settingsSo.FindProperty("mouseSensitivitySlider").objectReferenceValue;
+        Assert.That(slider, Is.Not.Null);
+        Assert.That(settingsSo.FindProperty("mouseSensitivityValueText").objectReferenceValue, Is.Not.Null);
+        Assert.That(slider.transform.IsChildOf((Transform)settingsSo.FindProperty("bindingRowParent").objectReferenceValue), Is.True,
+            "Mouse Sensitivity is on the Controls page.");
     }
 }

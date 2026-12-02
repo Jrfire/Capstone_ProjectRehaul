@@ -546,14 +546,14 @@ public sealed class NightVisionRenderTests
     }
 
     [Test]
-    public void LobbyMessagesRoundTripUsingMirrorGeneratedSerializers()
+    public void IdentityMessagesRoundTripUsingMirrorGeneratedSerializers()
     {
-        const ulong lobbyId = 109212290963735762ul;
+        const string id = "0f8fad5b-d9cb-469f-a165-70867728950e";
         using (NetworkWriterPooled writer = NetworkWriterPool.Get())
         {
-            writer.Write(new SteamLobbyMessage { lobbyId = lobbyId });
+            writer.Write(new PlayerIdentityMessage { id = id });
             using (NetworkReaderPooled reader = NetworkReaderPool.Get(writer.ToArraySegment()))
-                Assert.That(reader.Read<SteamLobbyMessage>().lobbyId, Is.EqualTo(lobbyId));
+                Assert.That(reader.Read<PlayerIdentityMessage>().id, Is.EqualTo(id));
         }
     }
 

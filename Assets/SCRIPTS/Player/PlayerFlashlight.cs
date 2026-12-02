@@ -125,8 +125,7 @@ public sealed class PlayerFlashlight : NetworkBehaviour
     {
         if (isLocalPlayer)
         {
-            if (toggleAction != null && toggleAction.WasPressedThisFrame() && !PlayerControlLock.IsLocked &&
-                (SteamSession.Instance == null || !SteamSession.Instance.OverlayActive))
+            if (toggleAction != null && toggleAction.WasPressedThisFrame() && !PlayerControlLock.IsLocked)
                 Toggle();
             if (playerCamera != null)
             {

@@ -166,8 +166,7 @@ public sealed class PlayerInventory : NetworkBehaviour
             ScrollSlots((scroll < 0f) != invertScroll ? 1 : -1);
     }
 
-    private bool CanChangeSlots => !PlayerControlLock.IsLocked && (health == null || !health.IsDead) &&
-                                   (SteamSession.Instance == null || !SteamSession.Instance.OverlayActive);
+    private bool CanChangeSlots => !PlayerControlLock.IsLocked && (health == null || !health.IsDead);
 
     /// <summary>Owner: moves the selection by <paramref name="steps"/>, wrapping around the available slots.</summary>
     public void ScrollSlots(int steps)

@@ -1,16 +1,44 @@
 using System.Collections.Generic;
 using Mirror;
-using Steamworks;
 using UnityEngine;
 
 /// <summary>
-/// Synced display name of a player, shown by the HUD nametag when another player aims at them. The owner sends its Steam
-/// persona name on spawn (and again after every respawn/travel); without Steam it falls back to "Player {netId}".
+/// Synced display name of a player, shown by the HUD nametag when another player aims at them. The owner sends the name
+/// typed in the main menu (<see cref="LocalName"/>) on spawn and after every respawn/travel; without one it falls
+/// back to "Player {netId}".
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class PlayerName : NetworkBehaviour
 {
     public const int MaxLength = 32;
+    public const string PrefsKey = "Capstone.PlayerName";
+
+    /// <summary>
+    /// The active <see cref="PlayerProfiles"/> profile's name; without a profile the old PlayerPrefs name
+    /// (empty = "Player {netId}"). Setting it renames the active profile when the name is free.
+    /// </summary>
+    public static string LocalName
+    {
+        get
+        {
+            string profileName = PlayerProfiles.ActiveName;
+            return !string.IsNullOrEmpty(profileName) ? Sanitize(profileName) : Sanitize(PlayerPrefs.GetString(PrefsKey, string.Empty));
+        }
+        set
+        {
+            ProfileData profile = PlayerProfiles.Active;
+            if (profile != null)
+            {
+                PlayerProfiles.Rename(profile.id, value);
+                return;
+            }
+            PlayerPrefs.SetString(PrefsKey, Sanitize(value));
+            PlayerPrefs.Save();
+        }
+    }
+
+    /// <summary>The pre-profile PlayerPrefs name, offered as the first profile's name.</summary>
+    public static string LegacyName => Sanitize(PlayerPrefs.GetString(PrefsKey, string.Empty));
 
     [SyncVar] private string playerName = string.Empty;
 
@@ -88,9 +116,9 @@ public sealed class PlayerName : NetworkBehaviour
 
     public override void OnStartLocalPlayer()
     {
-        string steamName = LocalSteamName();
-        if (!string.IsNullOrEmpty(steamName))
-            CmdSetName(steamName);
+        string localName = LocalName;
+        if (!string.IsNullOrEmpty(localName))
+            CmdSetName(localName);
     }
 
     /// <summary>Server only: sets the synced name (trimmed, rich text removed, at most <see cref="MaxLength"/> characters).</summary>
@@ -106,20 +134,5 @@ public sealed class PlayerName : NetworkBehaviour
             return string.Empty;
         string clean = value.Replace("<", string.Empty).Replace(">", string.Empty).Replace('\n', ' ').Replace('\r', ' ').Trim();
         return clean.Length > MaxLength ? clean.Substring(0, MaxLength) : clean;
-    }
-
-    private static string LocalSteamName()
-    {
-        if (SteamSession.Instance == null || !SteamSession.Instance.Initialized)
-            return null;
-        try
-        {
-            return SteamFriends.GetPersonaName();
-        }
-        catch (System.Exception exception)
-        {
-            Debug.LogWarning($"Could not read the Steam persona name: {exception.Message}");
-            return null;
-        }
     }
 }

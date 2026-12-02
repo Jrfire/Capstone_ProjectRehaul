@@ -4,8 +4,8 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Hands the main menu's choice (host a save slot, or join a friend) to the game scene, whose
-/// <see cref="SteamSession"/> carries it out once Steam and the NetworkManager exist. When a session that was started
+/// Hands the main menu's choice (host a save slot, or join with a code) to the game scene, whose
+/// <see cref="RelaySession"/> carries it out through Unity Relay once the NetworkManager exists. When a session that was started
 /// from the menu ends, <see cref="ReturnToMenu"/> clears the persistent game objects and loads the menu again.
 /// </summary>
 public static class MenuLaunch
@@ -23,8 +23,8 @@ public static class MenuLaunch
     public static Mode Pending { get; private set; }
     /// <summary>Save slot to host (0-based); -1 when the session does not save.</summary>
     public static int PendingSaveSlot { get; private set; } = -1;
-    public static ulong PendingLobby { get; private set; }
-    public static string PendingHostId { get; private set; }
+    /// <summary>Relay join code to join with.</summary>
+    public static string PendingJoinCode { get; private set; }
     /// <summary>True while the current game was entered from the main menu (leaving returns there).</summary>
     public static bool FromMenu { get; private set; }
     /// <summary>Save slot of the session being hosted (0-based), kept until returning to the menu; -1 = no saving.</summary>
@@ -81,31 +81,21 @@ public static class MenuLaunch
         LoadGame();
     }
 
-    public static void JoinLobby(ulong lobbyId)
+    public static void JoinCode(string code)
     {
         Clear();
         Pending = Mode.Join;
-        PendingLobby = lobbyId;
-        ActiveSaveSlot = -1;
-        LoadGame();
-    }
-
-    public static void JoinHost(string hostId)
-    {
-        Clear();
-        Pending = Mode.Join;
-        PendingHostId = hostId;
+        PendingJoinCode = code;
         ActiveSaveSlot = -1;
         LoadGame();
     }
 
     /// <summary>Takes the pending request (once).</summary>
-    public static Mode Consume(out int saveSlot, out ulong lobby, out string hostId)
+    public static Mode Consume(out int saveSlot, out string joinCode)
     {
         Mode mode = Pending;
         saveSlot = PendingSaveSlot;
-        lobby = PendingLobby;
-        hostId = PendingHostId;
+        joinCode = PendingJoinCode;
         Clear();
         return mode;
     }
@@ -114,8 +104,7 @@ public static class MenuLaunch
     {
         Pending = Mode.None;
         PendingSaveSlot = -1;
-        PendingLobby = 0;
-        PendingHostId = null;
+        PendingJoinCode = null;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -161,8 +150,8 @@ public static class MenuLaunch
     }
 
     /// <summary>
-    /// Destroys the persistent game objects (NetworkManager, HUDs, players) and loads the main menu. Steam stays
-    /// initialized by <see cref="SteamBootstrap"/>.
+    /// Destroys the persistent game objects (NetworkManager, HUDs, players) and loads the main menu. Unity Services stay
+    /// signed in (<see cref="ServicesBootstrap"/>).
     /// </summary>
     public static void ReturnToMenu()
     {
@@ -181,7 +170,7 @@ public static class MenuLaunch
         HudVisibility.ShowAll();
         foreach (GameObject root in PersistentRoots())
         {
-            if (root.GetComponentInChildren<SteamBootstrap>(true) != null || root.GetComponent<BrightnessVolume>() != null)
+            if (root.GetComponentInChildren<ServicesBootstrap>(true) != null || root.GetComponent<BrightnessVolume>() != null)
                 continue;
             if (root.GetComponentInChildren<NetworkManager>(true) != null || HasGameComponent(root))
                 Object.Destroy(root);

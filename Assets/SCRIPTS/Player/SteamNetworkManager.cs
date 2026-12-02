@@ -3,9 +3,10 @@ using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 
-public struct SteamLobbyMessage : NetworkMessage
+/// <summary>Client to server on connect: this install's persistent player id (save profile key).</summary>
+public struct PlayerIdentityMessage : NetworkMessage
 {
-    public ulong lobbyId;
+    public string id;
 }
 
 /// <summary>Server to one client: the host kicked you (the client leaves and shows a notice on the main menu).</summary>
@@ -36,13 +37,13 @@ public sealed class SteamNetworkManager : NetworkManager
 
     private bool clientWasConnected;
     private readonly HashSet<int> refusedConnections = new HashSet<int>();
+    private static readonly Dictionary<int, string> identities = new Dictionary<int, string>();
 
     /// <summary>Server: true once the group has left base; new players are refused until the host stops and hosts again.</summary>
     public bool JoinsLocked { get; private set; }
     /// <summary>Client: the host's join lock as last announced (false when not connected).</summary>
     public static bool SessionLocked { get; private set; }
     private string BaseSceneName => Clock != null ? Clock.BaseSceneName : fallbackBaseSceneName;
-    private SteamSession Session => TryGetComponent(out SteamSession session) ? session : null;
     private TravelDirector Travel => TryGetComponent(out TravelDirector director) && director.enabled ? director : null;
     private RoundClock Clock => TryGetComponent(out RoundClock clock) && clock.enabled ? clock : null;
     private AgimatBank Agimats => TryGetComponent(out AgimatBank bank) && bank.enabled ? bank : null;
@@ -50,18 +51,13 @@ public sealed class SteamNetworkManager : NetworkManager
     private WhiteLadyDirector WhiteLady => TryGetComponent(out WhiteLadyDirector director) && director.enabled ? director : null;
     private GameSaveManager Saves => TryGetComponent(out GameSaveManager saves) && saves.enabled ? saves : null;
 
-    public override void OnStartHost()
-    {
-        base.OnStartHost();
-        Session?.CreateSessionLobby();
-    }
-
     public override void OnStartServer()
     {
         base.OnStartServer();
         JoinsLocked = false;
         refusedConnections.Clear();
-        Session?.SetJoinsLocked(false);
+        identities.Clear();
+        NetworkServer.RegisterHandler<PlayerIdentityMessage>(OnServerPlayerIdentity, false);
         EntranceObstacleNetwork.RegisterServerHandlers();
         Travel?.RegisterServerHandlers();
         Clock?.RegisterServerHandlers();
@@ -90,8 +86,6 @@ public sealed class SteamNetworkManager : NetworkManager
         base.OnStartClient();
         clientWasConnected = false;
         EntranceObstacleNetwork.RegisterClientHandlers();
-        NetworkClient.RegisterHandler<SteamLobbyMessage>(message =>
-            Session?.JoinSessionLobby(message.lobbyId));
         NetworkClient.RegisterHandler<KickMessage>(OnClientKicked);
         NetworkClient.RegisterHandler<SessionLockMessage>(message => SessionLocked = message.locked);
         NetworkClient.RegisterHandler<JoinRefusedMessage>(OnClientJoinRefused);
@@ -104,9 +98,36 @@ public sealed class SteamNetworkManager : NetworkManager
 
     public override void OnClientConnect()
     {
+        // Sent before base adds the player, so the server knows whose save profile to apply.
+        NetworkClient.Send(new PlayerIdentityMessage { id = PlayerIdentity.InstallId });
         base.OnClientConnect();
         clientWasConnected = true;
         EntranceObstacleNetwork.RequestSnapshot();
+    }
+
+    // ---------------------------------------------------------------- identity
+
+    /// <summary>Server: the persistent player id a connection reported (null before it arrives).</summary>
+    public static string IdentityOf(NetworkConnectionToClient connection)
+    {
+        return connection != null && identities.TryGetValue(connection.connectionId, out string id) ? id : null;
+    }
+
+    private void OnServerPlayerIdentity(NetworkConnectionToClient connection, PlayerIdentityMessage message)
+    {
+        if (identities.ContainsKey(connection.connectionId) || !PlayerIdentity.IsValid(message.id))
+            return;
+        string id = message.id;
+        // Two copies of the game on one PC share an id; later ones get a session-only suffix.
+        foreach (KeyValuePair<int, string> entry in identities)
+        {
+            if (entry.Value == id)
+            {
+                id = message.id + "#" + connection.connectionId;
+                break;
+            }
+        }
+        identities[connection.connectionId] = id;
     }
 
     // ---------------------------------------------------------------- kicking
@@ -159,15 +180,14 @@ public sealed class SteamNetworkManager : NetworkManager
     }
 
     /// <summary>
-    /// Server: stops accepting new players for the rest of this hosted session (the Steam lobby becomes unjoinable and
-    /// Join Game disappears). Only stopping and hosting again unlocks it.
+    /// Server: stops accepting new players for the rest of this hosted session (joiners are refused even with the
+    /// join code). Only stopping and hosting again unlocks it.
     /// </summary>
     public void ServerLockJoins()
     {
         if (!NetworkServer.active || JoinsLocked)
             return;
         JoinsLocked = true;
-        Session?.SetJoinsLocked(true);
         NetworkServer.SendToAll(new SessionLockMessage { locked = true });
     }
 
@@ -181,9 +201,6 @@ public sealed class SteamNetworkManager : NetworkManager
             StartCoroutine(DisconnectAfterDelay(connection));
             return;
         }
-        ulong lobbyId = Session != null ? Session.LobbyId : 0;
-        if (lobbyId != 0)
-            connection.Send(new SteamLobbyMessage { lobbyId = lobbyId });
         Travel?.OnServerConnect(connection);
         Clock?.OnServerConnect(connection);
         Agimats?.OnServerConnect(connection);
@@ -194,6 +211,7 @@ public sealed class SteamNetworkManager : NetworkManager
     {
         if (refusedConnections.Remove(connection.connectionId))
         {
+            identities.Remove(connection.connectionId);
             base.OnServerDisconnect(connection);
             return;
         }
@@ -201,6 +219,7 @@ public sealed class SteamNetworkManager : NetworkManager
         Travel?.OnServerDisconnect(connection);
         Agimats?.OnServerDisconnect(connection);
         base.OnServerDisconnect(connection);
+        identities.Remove(connection.connectionId);
     }
 
     public override void OnServerSceneChanged(string sceneName)
@@ -235,7 +254,6 @@ public sealed class SteamNetworkManager : NetworkManager
     public override void OnStopHost()
     {
         Saves?.OnServerStopping();
-        Session?.LeaveSessionLobby();
         base.OnStopHost();
     }
 
@@ -250,26 +268,25 @@ public sealed class SteamNetworkManager : NetworkManager
         WhiteLady?.ResetServer();
         JoinsLocked = false;
         refusedConnections.Clear();
-        Session?.SetJoinsLocked(false);
+        identities.Clear();
+        NetworkServer.UnregisterHandler<PlayerIdentityMessage>();
         base.OnStopServer();
     }
 
     public override void OnStopClient()
     {
-        NetworkClient.UnregisterHandler<SteamLobbyMessage>();
         NetworkClient.UnregisterHandler<KickMessage>();
         NetworkClient.UnregisterHandler<SessionLockMessage>();
         NetworkClient.UnregisterHandler<JoinRefusedMessage>();
         SessionLocked = false;
         EntranceObstacleNetwork.UnregisterClientHandlers();
-        Session?.LeaveSessionLobby();
         Travel?.ResetClient();
         Clock?.ResetClient();
         Agimats?.ResetClient();
         Shop?.ResetClient();
         WhiteLady?.ResetClient();
         base.OnStopClient();
-        bool quitting = SteamSession.ApplicationQuitting || MenuLaunch.Quitting || MenuLaunch.ReturningToMenu;
+        bool quitting = RelaySession.ApplicationQuitting || MenuLaunch.Quitting || MenuLaunch.ReturningToMenu;
         // A guest whose session ended without choosing to leave was dropped by the host (or never got in).
         if (!quitting && !NetworkServer.active && !MenuLaunch.LeavingDeliberately && !MenuLaunch.HasNotice)
         {

@@ -2682,13 +2682,16 @@ MonoBehaviour:
   m_GameObject: {fileID: 2100000000}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e6e55fca1f4e4844593a3dd65a3ecb39, type: 3}
+  m_Script: {fileID: 11500000, guid: 359b0a6905204e53815f45a6fe07cd7c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: FizzySteamworks::Mirror.FizzySteam.FizzySteamworks
-  Channels: 0200000001000000
-  Timeout: 25
-  AllowSteamRelay: 1
-  UseNextGenSteamNetworking: 1
+  m_EditorClassIdentifier: Capstone.Player::RelayTransport
+  port: 7777
+  timeoutSeconds: 30
+  connectSeconds: 15
+  reliableWindow: 256
+  maxReliableMessageSize: 524288
+  unreliablePacketSize: 1100
+  maxBacklogMessages: 8192
 --- !u!114 &2100000005
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2700,7 +2703,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6de9d9108d7a435f8328c8a723ec8c8c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Capstone.Player::SteamSession
+  m_EditorClassIdentifier: Capstone.Player::RelaySession
 --- !u!114 &2100000006
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6035,7 +6038,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3905599231879389106, guid: 539bc45acf9bb594da13eddcd5cae67e, type: 3}
       propertyPath: m_Name
-      value: SteamInviteTerminal
+      value: InviteTerminal
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -72,8 +72,7 @@ public sealed class PlayerInteraction : NetworkBehaviour
     {
         ClearAim();
         if (!isLocalPlayer || useAction == null || !useAction.enabled ||
-            !playerCamera.isActiveAndEnabled || PlayerControlLock.IsLocked ||
-            (SteamSession.Instance != null && SteamSession.Instance.OverlayActive))
+            !playerCamera.isActiveAndEnabled || PlayerControlLock.IsLocked)
             return;
 
         var ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);

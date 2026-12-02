@@ -244,7 +244,7 @@ public sealed class NightAudioTests
         AlbularyoInteractable albularyo = albularyoObject.AddComponent<AlbularyoInteractable>();
         Assert.That(albularyo.CanInteract(null), Is.False, "Readied players cannot talk to the Albularyo.");
         var terminalObject = Track(new GameObject("Test Invite"));
-        SteamInviteInteractable invite = terminalObject.AddComponent<SteamInviteInteractable>();
+        InviteCodeInteractable invite = terminalObject.AddComponent<InviteCodeInteractable>();
         Assert.That(invite.CanInteract(null), Is.False, "Readied players cannot use the invite terminal.");
 
         TravelDirector.ServerClearReady();

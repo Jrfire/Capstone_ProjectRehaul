@@ -129,16 +129,18 @@ public sealed class GameSaveManager : MonoBehaviour
 
     // ---------------------------------------------------------------- players
 
-    /// <summary>The profile key of a connection: its SteamID64 (the host uses its own).</summary>
+    /// <summary>
+    /// The profile key of a connection: "host" for the host (the save belongs to their machine), otherwise the guest's
+    /// install id (<see cref="PlayerIdentity"/>), falling back to the connection address.
+    /// </summary>
     public static string KeyFor(NetworkConnectionToClient connection)
     {
         if (connection == null)
             return null;
         if (connection is LocalConnectionToClient)
-            return SteamSession.Instance != null && !string.IsNullOrEmpty(SteamSession.Instance.LocalSteamId)
-                ? SteamSession.Instance.LocalSteamId
-                : "host";
-        return connection.address;
+            return "host";
+        string identity = SteamNetworkManager.IdentityOf(connection);
+        return !string.IsNullOrEmpty(identity) ? identity : connection.address;
     }
 
     public bool TryGetProfile(NetworkConnectionToClient connection, out PlayerSaveData profile)

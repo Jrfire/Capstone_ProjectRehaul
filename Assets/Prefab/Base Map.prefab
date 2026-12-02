@@ -10241,7 +10241,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3905599231879389106, guid: 539bc45acf9bb594da13eddcd5cae67e, type: 3}
       propertyPath: m_Name
-      value: SteamInviteTerminal
+      value: InviteTerminal
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

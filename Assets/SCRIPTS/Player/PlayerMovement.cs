@@ -135,8 +135,7 @@ public sealed class PlayerMovement : NetworkBehaviour
         }
 
         if (PlayerControlLock.IsLocked || (AlbularyoScreen.Current != null && AlbularyoScreen.Current.IsOpen) ||
-                    (ShopScreen.Current != null && ShopScreen.Current.IsOpen) ||
-                    (SteamSession.Instance != null && SteamSession.Instance.OverlayActive))
+                    (ShopScreen.Current != null && ShopScreen.Current.IsOpen))
         {
             IsMoving = false;
             IsSprinting = false;

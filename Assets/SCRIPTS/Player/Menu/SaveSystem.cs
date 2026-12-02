@@ -4,7 +4,7 @@ using System.Globalization;
 using System.IO;
 using UnityEngine;
 
-/// <summary>One player's saved profile (keyed by SteamID64; the host uses its own SteamID64).</summary>
+/// <summary>One player's saved profile (keyed by the install id sent in PlayerIdentityMessage; the host uses "host").</summary>
 [Serializable]
 public sealed class PlayerSaveData
 {
@@ -62,18 +62,27 @@ public sealed class GameSaveData
 }
 
 /// <summary>
-/// Reads and writes the <see cref="SlotCount"/> save files as JSON under <c>persistentDataPath/Saves</c>
-/// (<see cref="DirectoryOverride"/> redirects them, e.g. for tests).
+/// Reads and writes the active profile's <see cref="SlotCount"/> save files as JSON under
+/// <c>persistentDataPath/Profiles/{id}/Saves</c> (<see cref="PlayerProfiles"/>; without a profile, e.g. Base opened
+/// directly, the old <c>persistentDataPath/Saves</c>). <see cref="DirectoryOverride"/> redirects them, e.g. for tests.
 /// </summary>
 public static class SaveSystem
 {
     public const int SlotCount = 3;
 
-    /// <summary>When set, save files go here instead of <c>persistentDataPath/Saves</c>.</summary>
+    /// <summary>When set, save files go here instead of the active profile's folder.</summary>
     public static string DirectoryOverride { get; set; }
 
-    public static string Directory =>
-        string.IsNullOrEmpty(DirectoryOverride) ? Path.Combine(Application.persistentDataPath, "Saves") : DirectoryOverride;
+    public static string Directory
+    {
+        get
+        {
+            if (!string.IsNullOrEmpty(DirectoryOverride))
+                return DirectoryOverride;
+            ProfileData profile = PlayerProfiles.Active;
+            return profile != null ? PlayerProfiles.SavesDirectory(profile.id) : PlayerProfiles.LegacySavesDirectory;
+        }
+    }
 
     public static bool IsValidSlot(int slot) => slot >= 0 && slot < SlotCount;
 

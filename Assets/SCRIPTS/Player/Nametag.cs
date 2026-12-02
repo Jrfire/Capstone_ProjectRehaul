@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Context for the HUD nametag: attach it to an object (pickupable items, the Steam invite object, the jeepney's back,
+/// Context for the HUD nametag: attach it to an object (pickupable items, the join code terminal, the jeepney's back,
 /// etc.) to show <see cref="DisplayName"/> near the bottom centre of the screen while the local player aims the camera
 /// centre at one of its non-trigger colliders (including child colliders) within <see cref="maxDistance"/>.
 /// Players use <see cref="PlayerName"/> instead, which is filled automatically.

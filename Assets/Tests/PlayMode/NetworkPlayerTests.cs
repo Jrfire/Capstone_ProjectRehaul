@@ -110,7 +110,7 @@ public sealed class NetworkPlayerTests : InputTestFixture
         Assert.That(vision, Is.Not.Null);
         var serializedVision = new SerializedObject(vision);
         Assert.That(serializedVision.FindProperty("characterDefinition").objectReferenceValue,
-            Is.EqualTo(AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/SPRITES/PlayerCharacter.asset")));
+            Is.EqualTo(AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/SPRITES/MalePlayer.asset")));
         Assert.That(serializedVision.FindProperty("playerCamera").objectReferenceValue,
             Is.EqualTo(firstPersonView.GetComponentInChildren<Camera>(true)));
         Assert.That(serializedVision.FindProperty("worldSprites").objectReferenceValue,
@@ -331,7 +331,7 @@ public sealed class NetworkPlayerTests : InputTestFixture
         Press(keyboard.leftShiftKey);
         Press(keyboard.wKey);
         InputSystem.Update();
-        yield return new WaitForSeconds(settle);
+        yield return WaitForFov(localCamera, baseFov + sprintFov.fovIncrease, settle);
         Assert.That(localPlayer.GetComponent<PlayerMovement>().IsSprinting, Is.True);
         Assert.That(localCamera.fieldOfView, Is.EqualTo(baseFov + sprintFov.fovIncrease).Within(0.01f));
         Assert.That(remoteCamera.fieldOfView, Is.EqualTo(remoteFov));
@@ -343,7 +343,7 @@ public sealed class NetworkPlayerTests : InputTestFixture
 
         Release(keyboard.leftShiftKey);
         InputSystem.Update();
-        yield return new WaitForSeconds(settle);
+        yield return WaitForFov(localCamera, baseFov, settle);
         Assert.That(localCamera.fieldOfView, Is.EqualTo(baseFov).Within(0.001f));
         Press(keyboard.leftShiftKey);
         InputSystem.Update();
@@ -357,6 +357,15 @@ public sealed class NetworkPlayerTests : InputTestFixture
         Release(keyboard.leftShiftKey);
         Release(keyboard.wKey);
         InputSystem.Update();
+    }
+
+    // Batchmode frame hitches can stall a fixed WaitForSeconds; poll with a real-time cap instead.
+    private static IEnumerator WaitForFov(Camera camera, float target, float minimumSeconds)
+    {
+        yield return new WaitForSeconds(minimumSeconds);
+        float deadline = Time.realtimeSinceStartup + 3f;
+        while (Mathf.Abs(camera.fieldOfView - target) > 0.001f && Time.realtimeSinceStartup < deadline)
+            yield return null;
     }
 
     [UnityTest]
@@ -590,7 +599,7 @@ public sealed class NetworkPlayerTests : InputTestFixture
         Camera camera = ViewRoot(localPlayer, "firstPersonView").GetComponentInChildren<Camera>(true);
         inviteTarget = GameObject.CreatePrimitive(PrimitiveType.Cube);
         inviteTarget.transform.position = camera.transform.position + camera.transform.forward * 2f;
-        SteamInviteInteractable target = inviteTarget.AddComponent<SteamInviteInteractable>();
+        InviteCodeInteractable target = inviteTarget.AddComponent<InviteCodeInteractable>();
         Physics.SyncTransforms();
         StepInteraction(localInteraction);
         StepInteraction(remoteInteraction);
@@ -599,7 +608,7 @@ public sealed class NetworkPlayerTests : InputTestFixture
 
         Press(keyboard.eKey);
         InputSystem.Update();
-        LogAssert.Expect(LogType.Error, "Steam invites require a SteamSession on NetworkManager.");
+        LogAssert.Expect(LogType.Warning, "This session has no Unity Relay join code (hosted directly or offline).");
         StepInteraction(localInteraction);
         StepInteraction(remoteInteraction);
         InputSystem.Update();
@@ -686,22 +695,27 @@ public sealed class NetworkPlayerTests : InputTestFixture
             Assert.That(interaction.AimedName, Is.Null, "Dead players show no nametag.");
             remotePlayer.SetActive(false);
 
-            // An interactable object with a Nametag shows its name and the use prompt within range.
+            // The invite board's nametag tells the player which key gets the code; it has no separate prompt line.
             localPlayer.transform.rotation = Quaternion.identity;
             Physics.SyncTransforms();
             inviteTarget = GameObject.CreatePrimitive(PrimitiveType.Cube);
             inviteTarget.transform.position = camera.transform.position + camera.transform.forward * 2f;
-            SteamInviteInteractable target = inviteTarget.AddComponent<SteamInviteInteractable>();
             Nametag nametag = inviteTarget.AddComponent<Nametag>();
-            nametag.DisplayName = "Steam Invite Terminal";
+            nametag.DisplayName = "Join Code Terminal";
+            InviteCodeInteractable target = inviteTarget.AddComponent<InviteCodeInteractable>();
             Physics.SyncTransforms();
             StepInteraction(interaction);
-            Assert.That(interaction.AimedName, Is.EqualTo("Steam Invite Terminal"));
+            Assert.That(interaction.InteractKey, Is.EqualTo("E"), "The nametag shows the primary Interact binding.");
+            Assert.That(interaction.AimedName, Is.EqualTo("Press [E] to get code invite."));
             Assert.That(interaction.CurrentTarget, Is.SameAs(target));
             yield return null;
-            Assert.That(nametagHud.ShownName, Is.EqualTo("Steam Invite Terminal"));
-            Assert.That(nametagHud.ShownPrompt, Is.EqualTo($"[{interaction.InteractKey}] {target.Prompt}"));
-            Assert.That(interaction.InteractKey, Is.EqualTo("E"), "The prompt shows the primary Interact binding.");
+            Assert.That(nametagHud.ShownName, Is.EqualTo("Press [E] to get code invite."));
+            Assert.That(nametagHud.ShownPrompt, Is.Null);
+
+            LogAssert.Expect(LogType.Warning, "This session has no Unity Relay join code (hosted directly or offline).");
+            Assert.That(target.CopyJoinCode(), Is.False);
+            StepInteraction(interaction);
+            Assert.That(interaction.AimedName, Is.EqualTo(InviteCodeInteractable.NoCodeMessage));
 
             // Beyond the nametag's own distance nothing is shown.
             inviteTarget.transform.position = camera.transform.position + camera.transform.forward * (nametag.MaxDistance + 1.5f);
@@ -770,7 +784,7 @@ public sealed class NetworkPlayerTests : InputTestFixture
 
         inviteTarget = GameObject.CreatePrimitive(PrimitiveType.Cube);
         inviteTarget.transform.position = camera.transform.position + camera.transform.forward * 2f;
-        SteamInviteInteractable target = inviteTarget.AddComponent<SteamInviteInteractable>();
+        InviteCodeInteractable target = inviteTarget.AddComponent<InviteCodeInteractable>();
         Physics.SyncTransforms();
         PlayerInteraction interaction = localPlayer.GetComponent<PlayerInteraction>();
         StepInteraction(interaction);
@@ -780,7 +794,7 @@ public sealed class NetworkPlayerTests : InputTestFixture
     }
 
     [UnityTest]
-    public IEnumerator MouseLookReleasesCaptureForHudOverlayFocusLossAndDespawn()
+    public IEnumerator MouseLookReleasesCaptureForHudFocusLossAndDespawn()
     {
         Mouse mouse = InputSystem.AddDevice<Mouse>();
         Keyboard keyboard = InputSystem.AddDevice<Keyboard>();
@@ -803,32 +817,6 @@ public sealed class NetworkPlayerTests : InputTestFixture
         Assert.That(localPlayer.transform.rotation, Is.EqualTo(rotation));
         ToggleLookCapture(keyboard, look);
         AssertCursorCaptured(look, true);
-
-        Assert.That(SteamSession.Instance, Is.Null);
-        var overlayHost = new GameObject("Inactive Steam Overlay Test");
-        overlayHost.SetActive(false);
-        try
-        {
-            // Keep the session inactive: only simulate callback state, never initialize native Steam.
-            SteamSession session = overlayHost.AddComponent<SteamSession>();
-            PropertyInfo instance = typeof(SteamSession).GetProperty("Instance");
-            PropertyInfo overlay = typeof(SteamSession).GetProperty("OverlayActive");
-            instance.SetValue(null, session);
-            overlay.SetValue(session, true);
-            SetMouseDelta(mouse, new Vector2(100f, 0f));
-            StepLook(look);
-            AssertCursorCaptured(look, false);
-            Assert.That(localPlayer.transform.rotation, Is.EqualTo(rotation));
-            overlay.SetValue(session, false);
-            StepLook(look);
-            AssertCursorCaptured(look, true);
-            Assert.That(localPlayer.transform.rotation, Is.EqualTo(rotation), "Recapturing must discard accumulated mouse motion.");
-        }
-        finally
-        {
-            typeof(SteamSession).GetProperty("Instance").SetValue(null, null);
-            Object.DestroyImmediate(overlayHost);
-        }
 
         look.enabled = false;
         AssertCursorCaptured(look, false);

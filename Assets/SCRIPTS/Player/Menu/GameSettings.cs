@@ -6,7 +6,7 @@ using UnityEngine.Audio;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Player settings saved in PlayerPrefs: graphics (resolution, world pixel height, brightness) and key binding
+/// Player settings saved in PlayerPrefs: graphics (resolution, world pixel height, brightness), mouse sensitivity and key binding
 /// overrides. Volumes are stored by <see cref="AudioManager"/>. Settings apply immediately and on every launch.
 /// </summary>
 public static class GameSettings
@@ -19,6 +19,10 @@ public static class GameSettings
     /// <summary>Brightness is a post-exposure offset in EV stops.</summary>
     public const float MinBrightness = -1f;
     public const float MaxBrightness = 1.5f;
+    /// <summary>Mouse sensitivity is a multiplier of PlayerLook's base degrees per pixel.</summary>
+    public const float MinMouseSensitivity = 0.1f;
+    public const float MaxMouseSensitivity = 3f;
+    public const float DefaultMouseSensitivity = 1f;
 
     private const string PixelHeightKey = "Capstone.PixelHeight";
     private const string CameraBobKey = "Capstone.CameraBob";
@@ -26,6 +30,7 @@ public static class GameSettings
     private const string ResolutionWidthKey = "Capstone.ResolutionWidth";
     private const string ResolutionHeightKey = "Capstone.ResolutionHeight";
     private const string BindingsKey = "Capstone.Bindings";
+    private const string MouseSensitivityKey = "Capstone.MouseSensitivity";
 
     /// <summary>Raised whenever a graphics setting or a binding changes.</summary>
     public static event Action Changed;
@@ -66,6 +71,17 @@ public static class GameSettings
         set
         {
             PlayerPrefs.SetInt(CameraBobKey, value ? 1 : 0);
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Multiplies PlayerLook's mouse sensitivity (1 = the prefab's degrees per pixel).</summary>
+    public static float MouseSensitivity
+    {
+        get => Mathf.Clamp(PlayerPrefs.GetFloat(MouseSensitivityKey, DefaultMouseSensitivity), MinMouseSensitivity, MaxMouseSensitivity);
+        set
+        {
+            PlayerPrefs.SetFloat(MouseSensitivityKey, Mathf.Clamp(value, MinMouseSensitivity, MaxMouseSensitivity));
             Changed?.Invoke();
         }
     }
