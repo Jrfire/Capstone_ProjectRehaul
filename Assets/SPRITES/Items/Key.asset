@@ -15,6 +15,7 @@ MonoBehaviour:
   itemId: key
   displayName: Key
   icon: {fileID: 21300000, guid: d6e05e0812e1fc34695685f2bc37f90a, type: 3}
+  worldSize: 0.26
   kind: 0
   extraSlots: 0
   lootWeight: 0

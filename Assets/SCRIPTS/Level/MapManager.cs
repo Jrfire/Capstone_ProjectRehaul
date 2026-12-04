@@ -25,6 +25,14 @@ public readonly struct MapJoint
     public bool Barricaded { get; }
 }
 
+public enum MapLayoutType
+{
+    [Tooltip("Walled street blocks joined entrance to entrance (MapLayoutPlanner), with barricades, towns and end caps.")]
+    Street,
+    [Tooltip("Square city blocks (City Block Generator) on a compact grid of intersecting roads, walled only along the map's outer edge.")]
+    City
+}
+
 /// <summary>
 /// Scene-local street builder. Picks blocks from its pools with a seed and connects their entrances so none stay open.
 /// In a networked session every peer builds the same map from the seed shared by the travel system.
@@ -33,6 +41,17 @@ public readonly struct MapJoint
 public sealed class MapManager : MonoBehaviour
 {
     private const string GeneratedRootName = "Generated Map";
+    public const string CityWallsName = "Map Walls";
+
+    [Header("Layout")]
+    [SerializeField, Tooltip("Street: the walled street blocks. City: City Block Generator blocks on a grid (Connector Blocks = straight/corner/T/crossroads, End Cap Blocks = dead ends, Spawn Blocks = one-entrance spawn block) with walls only along the map's outer edge.")]
+    private MapLayoutType layoutType = MapLayoutType.Street;
+    [SerializeField, Range(0f, 1f), Tooltip("City only: chance that two touching city blocks not already joined get a road between them. Higher = more intersections and loops.")]
+    private float cityExtraRoadChance = 0.6f;
+    [SerializeField, Tooltip("City only: wall pieces (front = +Z into the map, length along +X) lining every block side that faces outside the map. Pieces are stretched slightly so each side is closed exactly.")]
+    private List<GameObject> cityWallPrefabs = new List<GameObject>();
+    [SerializeField, Tooltip("City only: corner-walls block placed in every corner square of the map edge (outer and inner corners, one wall thickness square), so the wall wraps around corners. Its footprint should match the wall thickness. Empty = the wall lines cover the corners themselves.")]
+    private GameObject cityWallCornerPrefab;
 
     [Header("Block pools")]
     [SerializeField, Tooltip("Blocks with 2+ entrances that make up the street.")]
@@ -216,6 +235,22 @@ public sealed class MapManager : MonoBehaviour
     public GameObject PlacedJeepney { get; private set; }
 
     public IReadOnlyList<StreetBlock> TownBlocks => townBlocks;
+    public MapLayoutType LayoutType { get => layoutType; set => layoutType = value; }
+    /// <summary>True if the last build used the City layout (grid of city blocks, outer walls only).</summary>
+    public bool IsCityLayout { get; private set; }
+    public IReadOnlyList<GameObject> CityWallPrefabs => cityWallPrefabs;
+    /// <summary>City wall pieces placed along the map edge by the last build.</summary>
+    public int CityWallCount { get; private set; }
+    /// <summary>City corner pieces (outer and inner corners of the map edge) placed by the last build.</summary>
+    public int CityWallCornerCount { get; private set; }
+    public GameObject CityWallCornerPrefab => cityWallCornerPrefab;
+
+    /// <summary>
+    /// City street-block count (spawn block excluded): Connector Block Count plus the per-quota extras, keeping the whole map
+    /// (with the spawn block) within Max Block Count, but never below Connector Block Count.
+    /// </summary>
+    public static int CityBlockCount(int baseCount, int extra, int maxBlocks) =>
+        Mathf.Max(Mathf.Max(1, baseCount), Mathf.Min(baseCount + Mathf.Max(0, extra), maxBlocks - 1));
     public float TownLayoutChance => townLayoutChance;
     public int TownMinConnectorCount => townMinConnectorCount;
     /// <summary>True if the last build used the town layout (town connectors with walls removed between them).</summary>
@@ -377,7 +412,21 @@ public sealed class MapManager : MonoBehaviour
         int placedConnectors = 0;
         string error = null;
         bool planned = false;
-        if (WantsTownLayout(seed))
+        if (layoutType == MapLayoutType.City)
+        {
+            placedConnectors = CityBlockCount(connectorBlockCount, ExtraConnectors, maxBlockCount);
+            if (!CityLayoutPlanner.TryPlan(connectorBlocks, endCapBlocks, spawnBlocks, placedConnectors, seed, cityExtraRoadChance,
+                    out layout, out error))
+            {
+                Debug.LogError(error, this);
+                BuildFailed = true;
+                Built?.Invoke(this);
+                return false;
+            }
+            planned = true;
+            IsCityLayout = true;
+        }
+        else if (WantsTownLayout(seed))
         {
             planned = TryPlanCapped(townBlocks, endCapBlocks, spawnBlocks, connectorBlockCount, ExtraConnectors, maxBlockCount, seed,
                 maxAttempts, loopChance, out layout, out placedConnectors, out error, compact: true);
@@ -413,6 +462,8 @@ public sealed class MapManager : MonoBehaviour
         OpenTownSeams(layout);
         ClearSpawnEntrances(layout);
         ResolveBarricades(layout);
+        if (IsCityLayout)
+            PlaceCityWalls();
         PlaceFillers(layout);
         if (generateSpawnPoints || jeepneyPrefab != null)
             GenerateSpawnPoints(layout);
@@ -498,9 +549,9 @@ public sealed class MapManager : MonoBehaviour
         {
             List<EntranceObstacle> obstacles = jointObstacles[j];
             bool endCap = layout[joints[j].BlockA].Role == MapBlockRole.EndCap || layout[joints[j].BlockB].Role == MapBlockRole.EndCap;
-            if (IsTown(joints[j].BlockA) && IsTown(joints[j].BlockB))
+            if ((IsTown(joints[j].BlockA) && IsTown(joints[j].BlockB)) || IsCityLayout)
             {
-                // Between two town blocks there is no wall to hold an obstacle.
+                // Between two town blocks (or anywhere in a city) there is no wall to hold an obstacle.
                 foreach (EntranceObstacle obstacle in obstacles)
                     RemoveObstacle(obstacle);
                 continue;
@@ -1934,6 +1985,201 @@ public sealed class MapManager : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// City layout: lines every block side that faces outside the map (no street block beyond it) with Wall pieces whose outer
+    /// face sits on the block edge. Line ends meet at the corners: the corner piece fills each corner square (outer corners
+    /// inside the block, inner corners inside the next block), or without one the lines run through the corner squares.
+    /// Walls are parented under their block (Generated/Map Walls) so spawn points,
+    /// reachable floor and NavMesh carving treat them like the block's own solids.
+    /// </summary>
+    private void PlaceCityWalls()
+    {
+        var prefabs = new List<GameObject>();
+        foreach (GameObject prefab in cityWallPrefabs)
+        {
+            if (prefab != null)
+                prefabs.Add(prefab);
+        }
+        if (prefabs.Count == 0)
+        {
+            Debug.LogWarning("City layout has no City Wall Prefabs; the map's outer edge is left open.", this);
+            return;
+        }
+
+        var sizes = new Dictionary<GameObject, Vector3>();
+        Vector3 SizeOf(GameObject prefab)
+        {
+            if (!sizes.TryGetValue(prefab, out Vector3 size))
+            {
+                GameObject probe = Instantiate(prefab);
+                probe.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                size = sizes[prefab] = WorldBounds(probe).size;
+                DestroyImmediate(probe);
+            }
+            return size;
+        }
+
+        float thickness = 0f;
+        foreach (GameObject prefab in prefabs)
+            thickness = Mathf.Max(thickness, SizeOf(prefab).z);
+        bool useCorners = cityWallCornerPrefab != null;
+        var random = new System.Random(Seed ^ 0x3A11C17E);
+        var roots = new Dictionary<StreetBlock, Transform>();
+        Transform RootOf(StreetBlock owner)
+        {
+            if (!roots.TryGetValue(owner, out Transform root))
+                root = roots[owner] = CityWallsRoot(owner);
+            return root;
+        }
+        var cornerKeys = new HashSet<Vector2Int>();
+        var corners = new List<(Vector3 position, float yaw, StreetBlock owner)>();
+        void AddCorner(Vector3 position, float yaw, StreetBlock owner)
+        {
+            if (cornerKeys.Add(new Vector2Int(Mathf.RoundToInt(position.x * 10f), Mathf.RoundToInt(position.z * 10f))))
+                corners.Add((position, yaw, owner));
+        }
+        StreetBlock BlockAt(Vector3 position) => TryGetBlockIndex(position, out int index) ? placedBlocks[index] : null;
+
+        Physics.SyncTransforms();
+        for (int i = 0; i < placedBlocks.Count; i++)
+        {
+            StreetBlock block = placedBlocks[i];
+            if (block == null)
+                continue;
+            Vector3 centre = block.transform.position;
+            float half = block.Size.x * 0.5f;
+            var walled = new bool[4];
+            foreach (BlockSide side in BlockSideUtility.All)
+            {
+                Vector3 probe = centre + side.Outward() * (half + 1f);
+                walled[(int)side] = BlockAt(probe) == null;
+            }
+
+            foreach (BlockSide side in BlockSideUtility.All)
+            {
+                if (!walled[(int)side])
+                    continue;
+                Transform parent = RootOf(block);
+                Vector3 outward = side.Outward();
+                Vector3 along = side == BlockSide.West || side == BlockSide.East ? Vector3.forward : Vector3.right;
+                float edge = Vector3.Dot(centre, outward) + half;
+
+                // Each end of the line is a convex corner (no block beyond it), a straight run (the next block's same side is
+                // walled too) or a concave corner (the next block's side is covered by a block further out). Corner squares
+                // (wall thickness on a side) are filled by the corner piece when assigned; otherwise the lines cover them.
+                float startInset = 0f, endInset = 0f;
+                for (int end = 0; end < 2; end++)
+                {
+                    Vector3 dir = end == 0 ? -along : along;
+                    StreetBlock next = BlockAt(centre + dir * (half + 1f) + outward * (half - 1f));
+                    bool diagonal = BlockAt(centre + dir * (half + 1f) + outward * (half + 1f)) != null;
+                    float inset;
+                    if (next == null)
+                    {
+                        inset = useCorners ? thickness : 0f;
+                        if (useCorners)
+                            AddCorner(centre + outward * (half - thickness * 0.5f) + dir * (half - thickness * 0.5f), side.InwardYaw(), block);
+                    }
+                    else if (diagonal)
+                    {
+                        inset = useCorners ? 0f : -thickness;
+                        if (useCorners)
+                            AddCorner(centre + outward * (half - thickness * 0.5f) + dir * (half + thickness * 0.5f), side.InwardYaw(), next);
+                    }
+                    else
+                    {
+                        inset = 0f;
+                    }
+                    if (end == 0)
+                        startInset = inset;
+                    else
+                        endInset = inset;
+                }
+
+                float start = Vector3.Dot(centre, along) - half + startInset;
+                float length = Mathf.Max(0.1f, half * 2f - startInset - endInset);
+                GameObject first = prefabs[random.Next(prefabs.Count)];
+                float pieceLength = Mathf.Max(0.1f, SizeOf(first).x);
+                int count = Mathf.Max(1, Mathf.CeilToInt(length / pieceLength - 0.01f));
+                float segment = length / count;
+                for (int k = 0; k < count; k++)
+                {
+                    GameObject prefab = k == 0 ? first : prefabs[random.Next(prefabs.Count)];
+                    GameObject piece = Instantiate(prefab, parent);
+                    piece.name = prefab.name;
+                    piece.transform.rotation = Quaternion.Euler(0f, side.InwardYaw(), 0f);
+                    Vector3 scale = piece.transform.localScale;
+                    scale.x *= segment / Mathf.Max(0.1f, SizeOf(prefab).x);
+                    piece.transform.localScale = scale;
+                    AlignWorldBounds(piece, along, start + k * segment, outward, edge, centre.y);
+                    AddMissingBoxCollider(piece);
+                    CityWallCount++;
+                }
+            }
+        }
+
+        foreach (var (position, yaw, owner) in corners)
+        {
+            GameObject piece = Instantiate(cityWallCornerPrefab, RootOf(owner));
+            piece.name = cityWallCornerPrefab.name;
+            piece.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            Bounds bounds = WorldBounds(piece);
+            float groundY = owner.transform.position.y;
+            piece.transform.position += new Vector3(position.x - bounds.center.x, groundY - bounds.min.y, position.z - bounds.center.z);
+            AddMissingBoxCollider(piece);
+            CityWallCornerCount++;
+        }
+        Physics.SyncTransforms();
+    }
+
+    private static Transform CityWallsRoot(StreetBlock block)
+    {
+        Transform generated = block.transform.Find("Generated");
+        var root = new GameObject(CityWallsName).transform;
+        root.SetParent(generated != null ? generated : block.transform, false);
+        return root;
+    }
+
+    /// <summary>Moves <paramref name="piece"/> so its bounds start at <paramref name="alongStart"/>, its outer face lies on <paramref name="edge"/> and it stands on <paramref name="groundY"/>.</summary>
+    private static void AlignWorldBounds(GameObject piece, Vector3 along, float alongStart, Vector3 outward, float edge, float groundY)
+    {
+        Bounds bounds = WorldBounds(piece);
+        float alongMin = Vector3.Dot(along, along.x + along.z > 0f ? bounds.min : bounds.max);
+        float outer = Vector3.Dot(outward, outward.x + outward.z > 0f ? bounds.max : bounds.min);
+        Vector3 offset = along * (alongStart - alongMin) + outward * (edge - outer);
+        offset.y = groundY - bounds.min.y;
+        piece.transform.position += offset;
+    }
+
+    private static Bounds WorldBounds(GameObject instance)
+    {
+        bool any = false;
+        Bounds total = new Bounds(instance.transform.position, Vector3.zero);
+        foreach (Renderer renderer in instance.GetComponentsInChildren<Renderer>(true))
+        {
+            if (renderer is ParticleSystemRenderer || renderer is TrailRenderer || renderer is LineRenderer)
+                continue;
+            if (any)
+                total.Encapsulate(renderer.bounds);
+            else
+                total = renderer.bounds;
+            any = true;
+        }
+        return total;
+    }
+
+    private static void AddMissingBoxCollider(GameObject piece)
+    {
+        if (piece.GetComponentInChildren<Collider>(true) != null)
+            return;
+        Bounds world = WorldBounds(piece);
+        var box = piece.AddComponent<BoxCollider>();
+        Vector3 min = piece.transform.InverseTransformPoint(world.min);
+        Vector3 max = piece.transform.InverseTransformPoint(world.max);
+        box.center = (min + max) * 0.5f;
+        box.size = new Vector3(Mathf.Abs(max.x - min.x), Mathf.Abs(max.y - min.y), Mathf.Abs(max.z - min.z));
+    }
+
     public void Clear()
     {
         Transform existing = generatedRoot != null ? generatedRoot : transform.Find(GeneratedRootName);
@@ -1962,6 +2208,9 @@ public sealed class MapManager : MonoBehaviour
         openSeams.Clear();
         reachableFloor = null;
         IsTownLayout = false;
+        IsCityLayout = false;
+        CityWallCount = 0;
+        CityWallCornerCount = 0;
         neighbours.Clear();
         joints.Clear();
         if (navMeshInstance.valid)

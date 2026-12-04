@@ -68,19 +68,22 @@ public sealed class ItemPickup : NetworkBehaviour
         if (worldSprite != null)
         {
             worldSprite.sprite = item != null ? item.Icon : null;
-            worldSprite.transform.localScale = Vector3.one * ScaleFor(worldSprite.sprite, worldSize);
+            worldSprite.transform.localScale = Vector3.one * ScaleFor(worldSprite.sprite, SizeFor(item));
         }
         if (nametag != null)
             nametag.DisplayName = item != null ? item.DisplayName : "Item";
     }
 
-    /// <summary>Uniform scale that makes the sprite's largest side <paramref name="size"/> metres (1 without a sprite).</summary>
+    /// <summary>World size for <paramref name="item"/>: its own World Size, else this prefab's default.</summary>
+    public float SizeFor(ItemDefinition item) => item != null && item.WorldSize > 0f ? item.WorldSize : worldSize;
+
+    /// <summary>Uniform scale that makes the sprite's visible artwork (ignoring transparent margins) <paramref name="size"/> metres on its largest side (1 without a sprite).</summary>
     public static float ScaleFor(Sprite sprite, float size)
     {
         if (sprite == null)
             return 1f;
-        Vector3 bounds = sprite.bounds.size;
-        float largest = Mathf.Max(bounds.x, bounds.y);
+        Rect visible = SpriteVisibleBounds.Local(sprite);
+        float largest = Mathf.Max(visible.width, visible.height);
         return largest > 0.0001f ? size / largest : 1f;
     }
 

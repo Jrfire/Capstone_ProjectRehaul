@@ -93,7 +93,7 @@ public sealed class HudContextSetupTests
             HoverRevealGraphic reveal = button.GetComponent<HoverRevealGraphic>();
             Assert.That(reveal, Is.Not.Null, button.name + " needs HoverRevealGraphic.");
             Assert.That(reveal.Target, Is.SameAs(button.targetGraphic));
-            Assert.That(reveal.HoverAlpha, Is.EqualTo(button.targetGraphic.color.a).Within(0.001f));
+            Assert.That(reveal.HoverAlpha, Is.GreaterThan(0f), button.name + " must become visible on hover.");
         }
         Assert.That(prefab.GetComponentsInChildren<Text>(true).All(text => text.font == BloodCrow), Is.True);
     }

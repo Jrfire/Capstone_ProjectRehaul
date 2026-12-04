@@ -15,6 +15,7 @@ MonoBehaviour:
   itemId: itak1
   displayName: Itak
   icon: {fileID: 21300000, guid: 7418b8f1200b630429ce951d8b82e880, type: 3}
+  worldSize: 0.9
   kind: 0
   extraSlots: 0
   lootWeight: 1

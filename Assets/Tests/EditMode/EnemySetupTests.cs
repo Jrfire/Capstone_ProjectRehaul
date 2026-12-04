@@ -320,7 +320,8 @@ public sealed class EnemySetupTests
         Assert.That(brain.Profile.attackAfterSeconds, Is.EqualTo(40f));
         Assert.That(brain.Profile.contactDamage, Is.EqualTo(2), "One heart per attack.");
         Assert.That(brain.Profile.attackIntervalSeconds, Is.EqualTo(3f));
-        Assert.That(brain.Profile.attackDurationSeconds, Is.EqualTo(60f));
+        Assert.That(brain.Profile.attackDurationSeconds, Is.EqualTo(20f));
+        Assert.That(brain.Profile.victimCooldownSeconds, Is.EqualTo(80f));
         Assert.That(prefab.GetComponent<DistanceFadeSprite>(), Is.Not.Null);
         Assert.That(prefab.GetComponent<EnemyAudio>(), Is.Not.Null);
         Assert.That(prefab.GetComponent<EnemyJumpscare>().FrontView, Is.Not.Null);

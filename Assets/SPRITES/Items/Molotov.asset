@@ -15,6 +15,7 @@ MonoBehaviour:
   itemId: molotov1
   displayName: Molotov
   icon: {fileID: 21300000, guid: 3a4d4b158f0f5e3419fa03b1fa400784, type: 3}
+  worldSize: 0.5
   kind: 0
   extraSlots: 0
   lootWeight: 1

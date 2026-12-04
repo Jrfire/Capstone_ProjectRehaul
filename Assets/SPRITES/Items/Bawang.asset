@@ -15,6 +15,7 @@ MonoBehaviour:
   itemId: bawang1
   displayName: Bawang
   icon: {fileID: 21300000, guid: c7f48743d15142d40acffaa883eed6f6, type: 3}
+  worldSize: 0.3
   kind: 0
   extraSlots: 0
   lootWeight: 1.5

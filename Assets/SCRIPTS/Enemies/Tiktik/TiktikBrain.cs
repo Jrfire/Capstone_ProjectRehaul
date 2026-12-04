@@ -237,11 +237,14 @@ public sealed class TiktikBrain : EnemyBrain
         var candidates = new List<PlayerPersistence>();
         foreach (PlayerPersistence player in PlayerPersistence.ActivePlayers)
         {
-            if (IsValidVictim(player))
+            if (IsValidVictim(player) && IsAvailableVictim(player.netIdentity))
                 candidates.Add(player);
         }
         if (candidates.Count > 1 && lastVictim != null)
             candidates.RemoveAll(player => player.netIdentity == lastVictim);
+        // Spread several Tiktiks over different players when possible.
+        if (candidates.Exists(player => !IsPickedByOther(player.netIdentity)))
+            candidates.RemoveAll(player => IsPickedByOther(player.netIdentity));
         if (candidates.Count == 0)
         {
             victim = null;
@@ -255,6 +258,105 @@ public sealed class TiktikBrain : EnemyBrain
 
     [Server]
     internal void ClearVictim() => victim = null;
+
+    // ---------------------------------------------------------------- one attacker per player (server, shared)
+
+    private static readonly List<TiktikBrain> allBrains = new List<TiktikBrain>();
+    private static readonly Dictionary<NetworkIdentity, TiktikBrain> attackers = new Dictionary<NetworkIdentity, TiktikBrain>();
+    private static readonly Dictionary<NetworkIdentity, double> victimCooldowns = new Dictionary<NetworkIdentity, double>();
+
+    /// <summary>Server: the Tiktik currently attacking <paramref name="player"/>, or null.</summary>
+    public static TiktikBrain AttackerOf(NetworkIdentity player)
+    {
+        if (player == null || !attackers.TryGetValue(player, out TiktikBrain brain))
+            return null;
+        if (brain == null)
+        {
+            attackers.Remove(player);
+            return null;
+        }
+        return brain;
+    }
+
+    /// <summary>Server: seconds until Tiktiks may target <paramref name="player"/> again (0 = not on cooldown).</summary>
+    public static float CooldownRemaining(NetworkIdentity player)
+    {
+        if (player == null || !victimCooldowns.TryGetValue(player, out double until))
+            return 0f;
+        double left = until - NetworkTime.time;
+        if (left <= 0d)
+        {
+            victimCooldowns.Remove(player);
+            return 0f;
+        }
+        return (float)left;
+    }
+
+    /// <summary>Clears every attack claim and player cooldown (tests, new sessions).</summary>
+    public static void ResetAttackClaims()
+    {
+        attackers.Clear();
+        victimCooldowns.Clear();
+    }
+
+    /// <summary>Not on cooldown and not being attacked by another Tiktik.</summary>
+    public bool IsAvailableVictim(NetworkIdentity player)
+    {
+        if (player == null || CooldownRemaining(player) > 0f)
+            return false;
+        TiktikBrain attacker = AttackerOf(player);
+        return attacker == null || attacker == this;
+    }
+
+    private bool IsPickedByOther(NetworkIdentity player)
+    {
+        foreach (TiktikBrain other in allBrains)
+        {
+            if (other != null && other != this && other.victim == player)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>Server: claims the victim for an attack; false when another Tiktik attacks them or they are on cooldown.</summary>
+    [Server]
+    internal bool TryClaimAttack()
+    {
+        if (!IsAvailableVictim(victim))
+            return false;
+        attackers[victim] = this;
+        return true;
+    }
+
+    /// <summary>Server: ends this Tiktik's attack claim and puts its victim on cooldown for every Tiktik.</summary>
+    internal void ReleaseAttack()
+    {
+        var released = new List<NetworkIdentity>();
+        foreach (KeyValuePair<NetworkIdentity, TiktikBrain> pair in attackers)
+        {
+            if (pair.Value == this || pair.Value == null)
+                released.Add(pair.Key);
+        }
+        foreach (NetworkIdentity player in released)
+        {
+            bool mine = attackers[player] == this;
+            attackers.Remove(player);
+            if (mine && player != null && profile.victimCooldownSeconds > 0f)
+                victimCooldowns[player] = NetworkTime.time + profile.victimCooldownSeconds;
+        }
+    }
+
+    private void OnEnable()
+    {
+        if (!allBrains.Contains(this))
+            allBrains.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        allBrains.Remove(this);
+        ReleaseAttack();
+    }
 
     /// <summary>
     /// Server: drops its victim, fades out and waits hidden for <paramref name="seconds"/>; afterwards it picks a different

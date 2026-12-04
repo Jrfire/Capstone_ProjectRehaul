@@ -32,6 +32,7 @@ public sealed class TiktikAttackingState : EnemyState
     private bool relocateLanded;
     private float relocateSearchSeconds;
     private Vector3 vanishedAt;
+    private bool claimed;
 
     public TiktikAttackingState(TiktikBrain brain) => this.brain = brain;
 
@@ -50,8 +51,10 @@ public sealed class TiktikAttackingState : EnemyState
 
     public override void Enter()
     {
+        // Only one Tiktik attacks a player at a time; a refused claim goes back to Waiting on the first tick.
+        claimed = brain.TryClaimAttack();
         brain.SetVisible(false, 0f);
-        brain.SetAttacking(true);
+        brain.SetAttacking(claimed);
         Current = Phase.Spawning;
         elapsed = 0f;
         timeLeft = 0f;
@@ -70,6 +73,8 @@ public sealed class TiktikAttackingState : EnemyState
         brain.SetAttacking(false);
         IsFrozen = false;
         SetBanish(0f);
+        brain.ReleaseAttack();
+        claimed = false;
     }
 
     /// <summary>Server: stands still (no attacks) for <paramref name="seconds"/>; the attack time keeps running.</summary>
@@ -82,6 +87,11 @@ public sealed class TiktikAttackingState : EnemyState
     public override void Tick(float deltaTime)
     {
         TiktikProfile profile = brain.Profile;
+        if (!claimed)
+        {
+            brain.ChangeState(brain.Waiting);
+            return;
+        }
         elapsed += deltaTime;
         timeLeft -= deltaTime;
         PlayerPersistence victim = brain.VictimPlayer;

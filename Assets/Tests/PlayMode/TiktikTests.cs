@@ -30,6 +30,7 @@ public sealed class TiktikTests : InputTestFixture
         previousTransport = Transport.active;
         previousListen = NetworkServer.listen;
         NoiseSystem.ClearPulses();
+        TiktikBrain.ResetAttackClaims();
         profile = ScriptableObject.CreateInstance<TiktikProfile>();
         profile.firstPerchDelayMin = 0.1f;
         profile.firstPerchDelayMax = 0.1f;
@@ -76,6 +77,7 @@ public sealed class TiktikTests : InputTestFixture
         navMesh = default;
         Object.DestroyImmediate(profile);
         NoiseSystem.ClearPulses();
+        TiktikBrain.ResetAttackClaims();
         PlayerStamina.TravelPaused = false;
         PlayerPersistence.ResetLocalPlayerState();
         Transport.active = previousTransport;
@@ -315,6 +317,41 @@ public sealed class TiktikTests : InputTestFixture
         Assert.That(brain.GetComponent<EnemyFearSource>().enabled, Is.False);
         yield return WaitUntil(() => brain.Victim != null, 2f, "It rerolls a victim.");
         Assert.That(brain.Victim, Is.Not.EqualTo(first), "Another player is chosen.");
+    }
+
+    [UnityTest]
+    public IEnumerator OnlyOneTiktikAttacksAPlayerWhoThenGetsACooldown()
+    {
+        profile.attackAfterSeconds = 0.3f;
+        profile.attackDurationSeconds = 1.2f;
+        profile.victimCooldownSeconds = 2.5f;
+        profile.contactDamage = 0;
+        SpawnArena(withRemote: false);
+        Place(localPlayer, Vector3.zero);
+        NetworkIdentity player = localPlayer.GetComponent<NetworkIdentity>();
+        TiktikBrain first = CreateTiktik(new Vector3(-20f, 0f, -20f));
+        TiktikBrain second = CreateTiktik(new Vector3(20f, 0f, -20f));
+
+        yield return WaitUntil(() => first.IsAttacking || second.IsAttacking, 4f, "One Tiktik attacks.");
+        TiktikBrain attacker = first.IsAttacking ? first : second;
+        TiktikBrain other = attacker == first ? second : first;
+        Assert.That(TiktikBrain.AttackerOf(player), Is.EqualTo(attacker));
+        while (attacker.CurrentState == attacker.Attacking)
+        {
+            Assert.That(other.IsAttacking, Is.False, "A second Tiktik never attacks the same player.");
+            yield return null;
+        }
+
+        Assert.That(TiktikBrain.AttackerOf(player), Is.Null);
+        Assert.That(TiktikBrain.CooldownRemaining(player), Is.GreaterThan(1.5f), "The player is on cooldown.");
+        float until = Time.realtimeSinceStartup + 1.5f;
+        while (Time.realtimeSinceStartup < until)
+        {
+            Assert.That(first.Victim, Is.Null, "No Tiktik targets a player on cooldown.");
+            Assert.That(second.Victim, Is.Null);
+            yield return null;
+        }
+        yield return WaitUntil(() => first.Victim == player || second.Victim == player, 3f, "After the cooldown the player can be picked again.");
     }
 
     [UnityTest]

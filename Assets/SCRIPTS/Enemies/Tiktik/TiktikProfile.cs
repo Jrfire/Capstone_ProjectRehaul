@@ -50,7 +50,9 @@ public sealed class TiktikProfile : ScriptableObject
     [Min(0f), Tooltip("Seconds between attacks.")]
     public float attackIntervalSeconds = 3f;
     [Min(1f), Tooltip("Seconds the attack lasts before it fades away and picks a new victim.")]
-    public float attackDurationSeconds = 60f;
+    public float attackDurationSeconds = 20f;
+    [Min(0f), Tooltip("After an attack on a player ends, no Tiktik can pick or attack that player for this many seconds.")]
+    public float victimCooldownSeconds = 80f;
     [Min(0f)] public float attackFadeOutSeconds = 1.5f;
 
     [Header("Flashlight (stops it and fades it away during the attack)")]

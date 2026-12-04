@@ -35,7 +35,8 @@ MonoBehaviour:
   attackRange: 1.4
   contactDamage: 2
   attackIntervalSeconds: 3
-  attackDurationSeconds: 60
+  attackDurationSeconds: 20
+  victimCooldownSeconds: 80
   attackFadeOutSeconds: 1.5
   litHalfAngle: 25
   litRange: 25

@@ -2943,6 +2943,8 @@ MonoBehaviour:
   costs:
   - sceneName: Streets
     hours: 2
+  - sceneName: City
+    hours: 3
 --- !u!114 &7713410087039
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10611,6 +10613,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 3154527627707310036, guid: 65a27892b79b6db49b5fe4fd262ecf73, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 7d7e54ff5cd16a24f9aebde02a610d00, type: 3}
     - target: {fileID: 5148061973115243447, guid: 65a27892b79b6db49b5fe4fd262ecf73, type: 3}
       propertyPath: m_LocalPosition.x
       value: 8.358
@@ -10654,6 +10660,18 @@ PrefabInstance:
     - target: {fileID: 8055933099308631404, guid: 65a27892b79b6db49b5fe4fd262ecf73, type: 3}
       propertyPath: m_Name
       value: Shopkeeper
+      objectReference: {fileID: 0}
+    - target: {fileID: 8668804795110265496, guid: 65a27892b79b6db49b5fe4fd262ecf73, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 8668804795110265496, guid: 65a27892b79b6db49b5fe4fd262ecf73, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.08
+      objectReference: {fileID: 0}
+    - target: {fileID: 8668804795110265496, guid: 65a27892b79b6db49b5fe4fd262ecf73, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.108
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -19753,11 +19771,23 @@ PrefabInstance:
       value: MapTerminal
       objectReference: {fileID: 0}
     - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
+      propertyPath: destinations.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
       propertyPath: destinations.Array.data[0].sceneName
       value: Streets
       objectReference: {fileID: 0}
     - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
+      propertyPath: destinations.Array.data[1].sceneName
+      value: City
+      objectReference: {fileID: 0}
+    - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
       propertyPath: destinations.Array.data[0].enemyPool.Array.size
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
+      propertyPath: destinations.Array.data[1].enemyPool.Array.size
       value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
@@ -19769,11 +19799,43 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: a44ca3215a4c6634882bc6745cdd26f7, type: 2}
     - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
+      propertyPath: destinations.Array.data[1].enemyPool.Array.data[0].enemy
+      value: 
+      objectReference: {fileID: 11400000, guid: dd36cdc1a5e149b6946458eb43855e8a, type: 2}
+    - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
+      propertyPath: destinations.Array.data[1].enemyPool.Array.data[1].enemy
+      value: 
+      objectReference: {fileID: 11400000, guid: 882f17d6f7014c80808e095574900542, type: 2}
+    - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
+      propertyPath: destinations.Array.data[1].enemyPool.Array.data[2].enemy
+      value: 
+      objectReference: {fileID: 11400000, guid: 9e380361f7a78a947b7392c2cae09148, type: 2}
+    - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
+      propertyPath: destinations.Array.data[1].enemyPool.Array.data[3].enemy
+      value: 
+      objectReference: {fileID: 11400000, guid: a44ca3215a4c6634882bc6745cdd26f7, type: 2}
+    - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
       propertyPath: destinations.Array.data[0].enemyPool.Array.data[2].weight
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
       propertyPath: destinations.Array.data[0].enemyPool.Array.data[3].weight
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
+      propertyPath: destinations.Array.data[1].enemyPool.Array.data[0].weight
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
+      propertyPath: destinations.Array.data[1].enemyPool.Array.data[1].weight
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
+      propertyPath: destinations.Array.data[1].enemyPool.Array.data[2].weight
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2561079409273825182, guid: af683dabaf02a1741a41d7414f960fa4, type: 3}
+      propertyPath: destinations.Array.data[1].enemyPool.Array.data[3].weight
       value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []

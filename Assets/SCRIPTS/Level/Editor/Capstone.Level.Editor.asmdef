@@ -1,7 +1,8 @@
 {
     "name": "Capstone.Level.Editor",
     "references": [
-        "Capstone.Level"
+        "Capstone.Level",
+        "Capstone.Audio"
     ],
     "includePlatforms": [
         "Editor"

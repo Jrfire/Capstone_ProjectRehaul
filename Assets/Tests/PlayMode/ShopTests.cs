@@ -173,8 +173,9 @@ public sealed class ShopTests
         yield return null;
         Sprite sprite = pickup.WorldSprite.sprite;
         Assert.That(sprite, Is.EqualTo(item.Icon));
-        float size = Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y) * pickup.WorldSprite.transform.localScale.x;
-        Assert.That(size, Is.EqualTo(pickup.WorldSize).Within(0.001f), "World pickups are as big as an agimat.");
+        Rect visible = SpriteVisibleBounds.Local(sprite);
+        float size = Mathf.Max(visible.width, visible.height) * pickup.WorldSprite.transform.localScale.x;
+        Assert.That(size, Is.EqualTo(pickup.SizeFor(item)).Within(0.001f), "World pickups use the item's own size.");
     }
 
     private (RoundClock, AgimatBank, ShopStock) StartHost(GameObject spawnPrefab = null)

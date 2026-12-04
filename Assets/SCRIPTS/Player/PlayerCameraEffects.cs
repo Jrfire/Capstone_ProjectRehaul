@@ -23,7 +23,36 @@ public sealed class PlayerCameraEffects : MonoBehaviour
     [System.NonSerialized] public Color FogAmbientOverride = Color.clear;
     [System.NonSerialized] public float FogDensityMultiplier = 1f;
 
+    /// <summary>Scene-wide far clip set by a <see cref="SceneViewDistance"/> (0 = keep each camera's own Far Clip Plane).</summary>
+    public static float FarClipOverride;
+
+    private Camera cameraComponent;
+    private float baseFarClip;
+    private bool farClipOverridden;
+
     public bool HasScreenEffects => TranceBlur > 0f || TranceTint.a > 0f || ScreenFade.a > 0f;
+
+    private void Awake() => cameraComponent = GetComponent<Camera>();
+
+    private void LateUpdate()
+    {
+        if (!Application.isPlaying || cameraComponent == null)
+            return;
+        if (FarClipOverride > 0f)
+        {
+            if (!farClipOverridden)
+            {
+                baseFarClip = cameraComponent.farClipPlane;
+                farClipOverridden = true;
+            }
+            cameraComponent.farClipPlane = FarClipOverride;
+        }
+        else if (farClipOverridden)
+        {
+            cameraComponent.farClipPlane = baseFarClip;
+            farClipOverridden = false;
+        }
+    }
 
     public void ClearScreenOverrides()
     {

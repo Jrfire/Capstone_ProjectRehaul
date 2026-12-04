@@ -48,6 +48,8 @@ public sealed class ItemDefinition : ScriptableObject
     [SerializeField] private string displayName;
     [SerializeField, Tooltip("Drawn on top of the slot background in the HUD.")]
     private Sprite icon;
+    [SerializeField, Min(0f), Tooltip("Largest side of the item's sprite when it lies in the world as a pickup, in metres (an agimat is 0.41 m; a machete is longer, a key smaller). 0 = the pickup prefab's default size.")]
+    private float worldSize;
     [SerializeField] private ItemSlotKind kind = ItemSlotKind.Active;
     [SerializeField, Range(0, PlayerInventory.MaxSlots - PlayerInventory.BaseSlots),
      Tooltip("Passive items only: extra inventory slots while equipped (a backpack adds 2).")]
@@ -99,6 +101,8 @@ public sealed class ItemDefinition : ScriptableObject
     public string Id => string.IsNullOrEmpty(itemId) ? name : itemId;
     public string DisplayName => string.IsNullOrEmpty(displayName) ? name : displayName;
     public Sprite Icon => icon;
+    /// <summary>World pickup size in metres (largest sprite side); 0 = the pickup prefab's default.</summary>
+    public float WorldSize => Mathf.Max(0f, worldSize);
     public ItemSlotKind Kind => kind;
     public int ExtraSlots => kind == ItemSlotKind.Passive ? extraSlots : 0;
     public float LootWeight => Mathf.Max(0f, lootWeight);
@@ -137,6 +141,8 @@ public sealed class ItemDefinition : ScriptableObject
     }
 
     public void ConfigureLoot(float weight) => lootWeight = Mathf.Max(0f, weight);
+
+    public void ConfigureWorldSize(float size) => worldSize = Mathf.Max(0f, size);
 
     public void ConfigureShop(int price, float weight = 1f)
     {

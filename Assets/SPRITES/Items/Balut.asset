@@ -15,6 +15,7 @@ MonoBehaviour:
   itemId: Balut1
   displayName: Balut
   icon: {fileID: 21300000, guid: e5514fc97b19b5743af9ddd057e5323a, type: 3}
+  worldSize: 0.24
   kind: 0
   extraSlots: 0
   lootWeight: 1

@@ -27,7 +27,7 @@ public sealed class TiktikWaitingState : EnemyState
 
     public override void Tick(float deltaTime)
     {
-        if (!brain.VictimIsValid)
+        if (!brain.VictimIsValid || !brain.IsAvailableVictim(brain.Victim))
         {
             retryTimer -= deltaTime;
             if (retryTimer > 0f)

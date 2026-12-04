@@ -15,6 +15,7 @@ MonoBehaviour:
   itemId: Bibingka1
   displayName: Bibingka
   icon: {fileID: 21300000, guid: c4d691e74361aa14d81ddec0e0554edc, type: 3}
+  worldSize: 0.38
   kind: 0
   extraSlots: 0
   lootWeight: 1

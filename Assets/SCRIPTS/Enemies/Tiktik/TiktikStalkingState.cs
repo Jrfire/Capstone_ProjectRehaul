@@ -40,7 +40,7 @@ public sealed class TiktikStalkingState : EnemyState
     public override void Tick(float deltaTime)
     {
         PlayerPersistence victim = brain.VictimPlayer;
-        if (!TiktikBrain.IsValidVictim(victim))
+        if (!TiktikBrain.IsValidVictim(victim) || !brain.IsAvailableVictim(victim.netIdentity))
         {
             brain.ChangeState(brain.Waiting);
             return;

@@ -45,6 +45,8 @@ public sealed class InventoryHud : MonoBehaviour
     [SerializeField, Min(8f)] private float slotSize = 64f;
     [SerializeField, Min(8f), Tooltip("Size of the selected slot.")]
     private float selectedSlotSize = 80f;
+    [SerializeField, Range(0.3f, 1f), Tooltip("Share of the slot box that an item's visible artwork fills (transparent margins in the icon image are ignored).")]
+    private float iconFill = 0.78f;
     [SerializeField, Min(0.01f), Tooltip("How quickly a slot eases to its new size (higher = faster).")]
     private float resizeSpeed = 14f;
 
@@ -303,15 +305,31 @@ public sealed class InventoryHud : MonoBehaviour
         }
     }
 
-    private static void SetIcon(Image icon, ItemDefinition item)
+    private void SetIcon(Image icon, ItemDefinition item)
     {
         if (icon == null)
             return;
         Sprite sprite = item != null ? item.Icon : null;
         if (icon.sprite != sprite)
+        {
             icon.sprite = sprite;
+            if (sprite != null)
+                FitIcon(icon, sprite, iconFill);
+        }
         bool show = sprite != null;
         if (icon.enabled != show)
             icon.enabled = show;
+    }
+
+    /// <summary>Stretches <paramref name="icon"/> so the sprite's visible artwork (not its transparent margins) fills <paramref name="fill"/> of its square slot.</summary>
+    public static void FitIcon(Image icon, Sprite sprite, float fill)
+    {
+        SpriteVisibleBounds.FitAnchors(sprite, fill, 1f, out Vector2 anchorMin, out Vector2 anchorMax);
+        RectTransform rect = icon.rectTransform;
+        icon.preserveAspect = false;
+        rect.anchorMin = anchorMin;
+        rect.anchorMax = anchorMax;
+        rect.anchoredPosition = Vector2.zero;
+        rect.sizeDelta = Vector2.zero;
     }
 }

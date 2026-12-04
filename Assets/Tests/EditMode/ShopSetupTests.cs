@@ -54,9 +54,8 @@ public sealed class ShopSetupTests
             Collider body = shopkeeper.GetComponentInChildren<Collider>();
             Assert.That(body != null && !body.isTrigger, Is.True);
             SpriteRenderer sprite = shopkeeper.GetComponentsInChildren<SpriteRenderer>(true).Single();
-            AlbularyoInteractable albularyo = InScene<AlbularyoInteractable>(hub).Single();
-            Assert.That(sprite.sprite, Is.EqualTo(albularyo.GetComponentsInChildren<SpriteRenderer>(true).Single().sprite),
-                "Shares the Albularyo's sprite for now.");
+            Assert.That(sprite.sprite, Is.Not.Null, "The shopkeeper has its own world sprite.");
+            Assert.That(InScene<AlbularyoInteractable>(hub).Single(), Is.Not.Null);
         }
         finally
         {
@@ -120,21 +119,23 @@ public sealed class ShopSetupTests
     }
 
     [Test]
-    public void ItemPickupsAreAgimatSized()
+    public void ItemPickupsUseEachItemsWorldSize()
     {
         ItemPickup pickup = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/PREFABS/ItemPickup.prefab").GetComponent<ItemPickup>();
-        SpriteRenderer agimat = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/PREFABS/AgimatPickup.prefab")
-            .GetComponentsInChildren<SpriteRenderer>(true).First(renderer => renderer.sprite != null && renderer.name == "WorldSprites");
-        float agimatSize = Mathf.Max(agimat.sprite.bounds.size.x, agimat.sprite.bounds.size.y) * agimat.transform.localScale.x;
-        Assert.That(pickup.WorldSize, Is.EqualTo(agimatSize).Within(0.05f));
+        Assert.That(pickup.WorldSize, Is.GreaterThan(0f), "The prefab keeps a default size for items without their own.");
         ItemCatalog catalog = AssetDatabase.LoadAssetAtPath<ItemCatalog>("Assets/Settings/ItemCatalog.asset");
+        ItemDefinition itak = catalog.Items.First(item => item.name == "Itak");
+        ItemDefinition balut = catalog.Items.First(item => item.name == "Balut");
+        Assert.That(itak.WorldSize, Is.GreaterThan(balut.WorldSize * 2f), "A machete lies bigger than a balut egg.");
         foreach (ItemDefinition item in catalog.Items)
         {
             if (item.Icon == null)
                 continue;
-            float scale = ItemPickup.ScaleFor(item.Icon, pickup.WorldSize);
-            float size = Mathf.Max(item.Icon.bounds.size.x, item.Icon.bounds.size.y) * scale;
-            Assert.That(size, Is.EqualTo(pickup.WorldSize).Within(0.001f), item.name);
+            float expected = pickup.SizeFor(item);
+            Rect visible = SpriteVisibleBounds.Local(item.Icon);
+            float size = Mathf.Max(visible.width, visible.height) * ItemPickup.ScaleFor(item.Icon, expected);
+            Assert.That(size, Is.EqualTo(expected).Within(0.001f), item.name);
+            Assert.That(Mathf.Max(visible.width, visible.height), Is.LessThan(Mathf.Max(item.Icon.bounds.size.x, item.Icon.bounds.size.y) + 0.001f), item.name);
         }
     }
 

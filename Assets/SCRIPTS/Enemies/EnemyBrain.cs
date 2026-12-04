@@ -224,7 +224,7 @@ public abstract class EnemyBrain : NetworkBehaviour, IWeaponTarget, IGarlicTarge
 
             Camera eye = player.GetComponentInChildren<Camera>(true);
             Vector3 eyePosition = eye != null ? eye.transform.position : player.transform.position + Vector3.up * 1.6f;
-            float viewDistance = eye != null ? eye.farClipPlane : float.PositiveInfinity;
+            float viewDistance = eye != null ? Mathf.Max(eye.farClipPlane, PlayerCameraEffects.FarClipOverride) : float.PositiveInfinity;
             foreach (float height in bodyHeights)
             {
                 Vector3 body = point + Vector3.up * height;
