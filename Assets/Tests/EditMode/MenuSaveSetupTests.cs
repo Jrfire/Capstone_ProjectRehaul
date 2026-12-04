@@ -66,6 +66,53 @@ public sealed class MenuSaveSetupTests
     }
 
     [Test]
+    public void ProfilesKeepTheirOwnNameSavesAndIdentity()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "CapstoneProfileTests_" + System.Guid.NewGuid().ToString("N"));
+        SaveSystem.DirectoryOverride = null;
+        PlayerProfiles.RootOverride = root;
+        try
+        {
+            Assert.That(PlayerProfiles.HasProfile, Is.False, "A first launch has no profile.");
+            Assert.That(PlayerProfiles.ValidateName("   "), Is.Not.Null);
+            ProfileData juan = PlayerProfiles.Create("Juan");
+            Assert.That(juan, Is.Not.Null);
+            Assert.That(PlayerProfiles.Create("JUAN"), Is.Null, "Names are unique, ignoring case.");
+            Assert.That(PlayerName.LocalName, Is.EqualTo("Juan"), "The profile name is the online username.");
+            Assert.That(PlayerIdentity.InstallId, Is.EqualTo(juan.id), "Hosts key a guest's save data by profile.");
+            Assert.That(SaveSystem.Write(0, new GameSaveData { round = 3 }), Is.True);
+            Assert.That(SaveSystem.Directory, Is.EqualTo(PlayerProfiles.SavesDirectory(juan.id)));
+
+            ProfileData maria = PlayerProfiles.Create("Maria");
+            Assert.That(PlayerProfiles.Active, Is.SameAs(maria), "A new profile becomes active.");
+            Assert.That(SaveSystem.Exists(0), Is.False, "Each profile has its own save slots.");
+            Assert.That(PlayerName.LocalName, Is.EqualTo("Maria"));
+            Assert.That(PlayerProfiles.Rename(maria.id, "juan"), Is.False);
+            Assert.That(PlayerProfiles.Rename(maria.id, "Maria Clara"), Is.True);
+
+            PlayerProfiles.Reload();
+            Assert.That(PlayerProfiles.Count, Is.EqualTo(2), "Profiles are stored on disk.");
+            Assert.That(PlayerProfiles.ActiveName, Is.EqualTo("Maria Clara"));
+            Assert.That(PlayerProfiles.Select(juan.id), Is.True);
+            Assert.That(SaveSystem.Load(0).round, Is.EqualTo(3));
+
+            Assert.That(PlayerProfiles.Delete(juan.id), Is.True);
+            Assert.That(Directory.Exists(PlayerProfiles.SavesDirectory(juan.id)), Is.False, "Deleting a profile deletes its saves.");
+            Assert.That(PlayerProfiles.ActiveName, Is.EqualTo("Maria Clara"));
+            for (int index = PlayerProfiles.Count; index < PlayerProfiles.MaxProfiles; index++)
+                Assert.That(PlayerProfiles.Create("Extra " + index), Is.Not.Null);
+            Assert.That(PlayerProfiles.CanCreate, Is.False);
+            Assert.That(PlayerProfiles.Create("One Too Many"), Is.Null, $"At most {PlayerProfiles.MaxProfiles} profiles.");
+        }
+        finally
+        {
+            PlayerProfiles.RootOverride = null;
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
+    }
+
+    [Test]
     public void MainMenuIsTheFirstSceneAndIsWired()
     {
         EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
@@ -94,7 +141,7 @@ public sealed class MenuSaveSetupTests
                 Is.SameAs(AssetDatabase.LoadAssetAtPath<GameObject>(SettingsPath)), "The menu uses the shared settings prefab.");
             Assert.That(((GameObject)serialized.FindProperty("noticePanel").objectReferenceValue).activeSelf, Is.False,
                 "The kick/disconnect notice starts hidden.");
-            Assert.That(InScene<SteamBootstrap>(menu).Count(), Is.EqualTo(1), "The menu initializes Steam for invites.");
+            Assert.That(InScene<ServicesBootstrap>(menu).Count(), Is.EqualTo(1), "The menu signs in to Unity Services for Relay.");
             Assert.That(InScene<EventSystem>(menu).Count(), Is.EqualTo(1));
             Assert.That(InScene<Camera>(menu).Count(), Is.EqualTo(1));
             Assert.That(InScene<NetworkManager>(menu), Is.Empty, "The menu has no NetworkManager.");
@@ -155,7 +202,8 @@ public sealed class MenuSaveSetupTests
         Transform rowTemplate = ((GameObject)settingsSerialized.FindProperty("bindingRowTemplate").objectReferenceValue).transform;
         Assert.That(rowTemplate.GetComponentsInChildren<Button>(true).Select(button => button.name),
             Is.EqualTo(new[] { "PrimaryButton", "AlternateButton" }), "Each control row has a primary and an alternate key button.");
-        Assert.That(rowTemplate.parent.GetChild(0).name, Is.EqualTo("ColumnHeader"), "The key list starts with column captions.");
+        Assert.That(rowTemplate.parent.GetChild(0).name, Is.EqualTo("MouseSensitivityRow"), "Mouse Sensitivity tops the Controls page.");
+        Assert.That(rowTemplate.parent.GetChild(1).name, Is.EqualTo("ColumnHeader"), "The key list starts with column captions.");
         SerializedProperty hidden = settingsSerialized.FindProperty("hiddenActions");
         Assert.That(Enumerable.Range(0, hidden.arraySize).Select(i => hidden.GetArrayElementAtIndex(i).stringValue),
             Is.EquivalentTo(new[] { "Look", "InventoryScroll" }));

@@ -35,6 +35,7 @@ public sealed class GameSaveTests
         previousListen = NetworkServer.listen;
         saveDirectory = Path.Combine(Path.GetTempPath(), "CapstoneSavePlayTests_" + System.Guid.NewGuid().ToString("N"));
         SaveSystem.DirectoryOverride = saveDirectory;
+        PlayerProfiles.RootOverride = Path.Combine(saveDirectory, "Profiles");
         savedPrefs.Clear();
         foreach (string key in PrefsKeys)
         {
@@ -77,11 +78,12 @@ public sealed class GameSaveTests
                 PlayerPrefs.DeleteKey(key);
         }
         GameSettings.ReloadFromPrefs();
-        foreach (SteamBootstrap bootstrap in Object.FindObjectsByType<SteamBootstrap>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (ServicesBootstrap bootstrap in Object.FindObjectsByType<ServicesBootstrap>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             Object.DestroyImmediate(bootstrap.gameObject);
-        SteamBootstrap.SkipSteamInitialization = false;
+        ServicesBootstrap.SkipInitialization = false;
         MenuLaunch.SetActiveSaveSlot(-1);
         SaveSystem.DirectoryOverride = null;
+        PlayerProfiles.RootOverride = null;
         if (Directory.Exists(saveDirectory))
             Directory.Delete(saveDirectory, true);
         PlayerControlLock.ReleaseAll();
@@ -281,7 +283,7 @@ public sealed class GameSaveTests
     [UnityTest]
     public IEnumerator MainMenuNavigatesRebindsAndDeletesSaves()
     {
-        SteamBootstrap.SkipSteamInitialization = true;
+        ServicesBootstrap.SkipInitialization = true;
         Assert.That(SaveSystem.Write(1, new GameSaveData { round = 2, money = 30 }), Is.True);
         AsyncOperation load = EditorSceneManager.LoadSceneAsyncInPlayMode(MenuScenePath, new LoadSceneParameters(LoadSceneMode.Additive));
         while (!load.isDone)
@@ -292,6 +294,13 @@ public sealed class GameSaveTests
             yield return null;
             MainMenuScreen screen = menu.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<MainMenuScreen>(true)).Single();
             Assert.That(screen.ActivePanel.name, Does.Contain("Main"));
+            ProfileMenu profileMenu = screen.GetComponent<ProfileMenu>();
+            Assert.That(profileMenu.NamePromptOpen && profileMenu.Blocking, Is.True, "A first launch asks for a profile name.");
+            profileMenu.SetNameInput("Tester");
+            profileMenu.ConfirmName();
+            Assert.That(profileMenu.NamePromptOpen, Is.False);
+            Assert.That(PlayerProfiles.ActiveName, Is.EqualTo("Tester"));
+            Assert.That(profileMenu.ButtonText, Does.Contain("Tester"));
 
             screen.ShowPlay();
             Assert.That(screen.ActivePanel.name, Does.Contain("Play"));

@@ -99,8 +99,7 @@ public sealed class PlayerItemUse : NetworkBehaviour
         {
             ItemDefinition item = inventory != null ? inventory.SelectedItem : null;
             return item != null && item.UseKind != ItemUseKind.None && Alive && !PlayerControlLock.IsLocked &&
-                   (persistence == null || (!persistence.IsAboard && !persistence.IsInTrance)) && Time.time >= nextUseTime &&
-                   (SteamSession.Instance == null || !SteamSession.Instance.OverlayActive);
+                   (persistence == null || (!persistence.IsAboard && !persistence.IsInTrance)) && Time.time >= nextUseTime;
         }
     }
 

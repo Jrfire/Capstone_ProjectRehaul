@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 3690843018293860816}
   - component: {fileID: 1850262578199858453}
   m_Layer: 0
-  m_Name: SteamInviteTerminal
+  m_Name: InviteTerminal
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -67,7 +67,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c0a3a977aa2d4a9c8207a50c74c07155, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Capstone.Player::SteamInviteInteractable
+  m_EditorClassIdentifier: Capstone.Player::InviteCodeInteractable
 --- !u!114 &1850262578199858453
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -80,7 +80,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b4e2d3c5f6a74b809d0e1f2a3b4c5d62, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Capstone.Player::Nametag
-  displayName: Steam Invite Terminal
+  displayName: Join Code Terminal
   maxDistance: 3.5
 --- !u!1 &8472395415759242630
 GameObject:

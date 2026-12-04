@@ -4,7 +4,8 @@ using UnityEngine.UI;
 
 /// <summary>
 /// The main menu (MainMenu scene): Play (Host = choose one of the <see cref="SaveSystem.SlotCount"/> save slots, then
-/// Play or Delete it; Join = Steam friends list), Settings (the shared <see cref="SettingsPanel"/>) and Quit. A pending
+/// Play or Delete it, from the active <see cref="PlayerProfiles"/> profile; Join = a popup asking for the host's Unity Relay join code),
+/// Settings (the shared <see cref="SettingsPanel"/>) and Quit. Profiles are handled by <see cref="ProfileMenu"/>. A pending
 /// <see cref="MenuLaunch.TakeNotice"/> message (kicked, host disconnected) is shown on arrival.
 /// </summary>
 [DisallowMultipleComponent]
@@ -15,6 +16,7 @@ public sealed class MainMenuScreen : MonoBehaviour
     [SerializeField] private GameObject playPanel;
     [SerializeField] private GameObject savesPanel;
     [SerializeField] private GameObject slotActionsPanel;
+    [SerializeField] private GameObject joinPanel;
 
     [Header("Main")]
     [SerializeField] private Button playButton;
@@ -25,9 +27,15 @@ public sealed class MainMenuScreen : MonoBehaviour
     [SerializeField] private Button hostButton;
     [SerializeField] private Button joinButton;
     [SerializeField] private Button playBackButton;
-    [SerializeField, Tooltip("Shows Steam problems and join instructions.")]
+    [SerializeField, Tooltip("Shows Unity Services problems.")]
     private Text playStatusText;
-    [SerializeField] private string joinHint = "Pick a friend in Steam and choose Join Game.";
+
+    [Header("Join popup (shown over the Play panel)")]
+    [SerializeField] private InputField joinCodeField;
+    [SerializeField] private Button joinConnectButton;
+    [SerializeField] private Button joinBackButton;
+    [SerializeField] private Text joinStatusText;
+    [SerializeField] private string invalidCodeMessage = "Enter the host's join code (6 letters/numbers).";
 
     [Header("Save slots")]
     [SerializeField] private Button[] slotButtons = new Button[SaveSystem.SlotCount];
@@ -49,6 +57,11 @@ public sealed class MainMenuScreen : MonoBehaviour
     [SerializeField] private Text noticeText;
     [SerializeField] private Button noticeOkButton;
 
+    [Header("Version")]
+    [SerializeField, Tooltip("Bottom-left label; {0} = Application.version (Project Settings > Player > Version).")]
+    private Text versionText;
+    [SerializeField] private string versionFormat = "v{0}";
+
     [Header("Loading")]
     [SerializeField, Min(0.05f), Tooltip("Seconds to fade to black before the game loads (and to fade back in).")]
     private float loadFadeSeconds = 0.8f;
@@ -64,8 +77,15 @@ public sealed class MainMenuScreen : MonoBehaviour
         Bind(settingsButton, ShowSettings);
         Bind(quitButton, Quit);
         Bind(hostButton, ShowSaves);
-        Bind(joinButton, Join);
+        Bind(joinButton, ShowJoin);
         Bind(playBackButton, ShowMain);
+        Bind(joinConnectButton, ConnectWithCode);
+        Bind(joinBackButton, ShowPlay);
+        if (joinCodeField != null)
+        {
+            joinCodeField.characterLimit = RelaySession.MaxJoinCodeLength;
+            joinCodeField.onSubmit.AddListener(_ => ConnectWithCode());
+        }
         for (int index = 0; index < slotButtons.Length; index++)
         {
             int slot = index;
@@ -84,10 +104,26 @@ public sealed class MainMenuScreen : MonoBehaviour
     {
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        if (versionText != null)
+            versionText.text = string.Format(versionFormat, Application.version);
+        PlayerProfiles.Changed += OnProfilesChanged;
         ShowMain();
         HideNotice();
         ShowNotice(MenuLaunch.TakeNotice());
     }
+
+    private void OnDisable() => PlayerProfiles.Changed -= OnProfilesChanged;
+
+    /// <summary>Save slots belong to the profile, so a profile switch shows the new profile's slots.</summary>
+    private void OnProfilesChanged()
+    {
+        if (slotActionsPanel != null && slotActionsPanel.activeSelf)
+            ShowSaves();
+        else if (savesPanel != null && savesPanel.activeSelf)
+            RefreshSlots();
+    }
+
+    public string VersionText => versionText != null ? versionText.text : null;
 
     private void OnDestroy()
     {
@@ -102,6 +138,7 @@ public sealed class MainMenuScreen : MonoBehaviour
     }
 
     private GameObject SettingsObject => settings != null ? settings.gameObject : null;
+    private GameObject[] Panels => new[] { mainPanel, playPanel, savesPanel, slotActionsPanel, SettingsObject };
 
     // ---------------------------------------------------------------- navigation
 
@@ -109,11 +146,13 @@ public sealed class MainMenuScreen : MonoBehaviour
     {
         if (settings != null)
             settings.CancelRebind();
-        foreach (GameObject candidate in new[] { mainPanel, playPanel, savesPanel, slotActionsPanel, SettingsObject })
+        foreach (GameObject candidate in Panels)
         {
             if (candidate != null)
                 candidate.SetActive(candidate == panel);
         }
+        if (joinPanel != null)
+            joinPanel.SetActive(false);
     }
 
     public void ShowMain() => ShowOnly(mainPanel);
@@ -121,7 +160,41 @@ public sealed class MainMenuScreen : MonoBehaviour
     public void ShowPlay()
     {
         ShowOnly(playPanel);
-        SetStatus(SteamBootstrap.SteamReady ? string.Empty : SteamBootstrap.FailureMessage);
+        SetStatus(ServicesStatus());
+    }
+
+    public void ShowJoin()
+    {
+        ShowOnly(playPanel);
+        if (joinPanel == null)
+            return;
+        joinPanel.SetActive(true);
+        if (joinCodeField != null)
+            joinCodeField.SetTextWithoutNotify(string.Empty);
+        SetJoinStatus(ServicesStatus());
+        if (joinCodeField != null)
+            joinCodeField.ActivateInputField();
+    }
+
+    private static string ServicesStatus()
+    {
+        if (ServicesBootstrap.Ready)
+            return string.Empty;
+        return ServicesBootstrap.Initializing ? "Connecting to Unity Services..." : ServicesBootstrap.FailureMessage;
+    }
+
+    private bool servicesWereInitializing;
+
+    private void Update()
+    {
+        bool initializing = ServicesBootstrap.Initializing;
+        if (initializing == servicesWereInitializing)
+            return;
+        servicesWereInitializing = initializing;
+        if (playPanel != null && playPanel.activeSelf)
+            SetStatus(ServicesStatus());
+        if (joinPanel != null && joinPanel.activeSelf)
+            SetJoinStatus(ServicesStatus());
     }
 
     public void ShowSaves()
@@ -141,7 +214,9 @@ public sealed class MainMenuScreen : MonoBehaviour
     {
         get
         {
-            foreach (GameObject candidate in new[] { mainPanel, playPanel, savesPanel, slotActionsPanel, SettingsObject })
+            if (joinPanel != null && joinPanel.activeSelf)
+                return joinPanel;
+            foreach (GameObject candidate in Panels)
             {
                 if (candidate != null && candidate.activeSelf)
                     return candidate;
@@ -156,6 +231,14 @@ public sealed class MainMenuScreen : MonoBehaviour
             playStatusText.text = message ?? string.Empty;
     }
 
+    private void SetJoinStatus(string message)
+    {
+        if (joinStatusText != null)
+            joinStatusText.text = message ?? string.Empty;
+    }
+
+    public string JoinStatus => joinStatusText != null ? joinStatusText.text : null;
+
     private void Quit()
     {
 #if UNITY_EDITOR
@@ -165,14 +248,18 @@ public sealed class MainMenuScreen : MonoBehaviour
 #endif
     }
 
-    private void Join()
+    /// <summary>Validates the typed code, then fades out and loads the game, which joins through Unity Relay.</summary>
+    public void ConnectWithCode()
     {
-        if (!SteamBootstrap.SteamReady)
+        if (LoadFade.Active != null || joinCodeField == null)
+            return;
+        if (!RelaySession.TryNormalizeJoinCode(joinCodeField.text, out string code))
         {
-            SetStatus(SteamBootstrap.FailureMessage ?? "Steam is not running.");
+            SetJoinStatus(invalidCodeMessage);
             return;
         }
-        SetStatus(SteamBootstrap.OpenFriendsList() ? joinHint : "Could not open the Steam overlay. Enable it in Steam.");
+        joinCodeField.SetTextWithoutNotify(code);
+        LoadFade.Run(() => MenuLaunch.JoinCode(code), loadFadeSeconds, loadFadeSeconds);
     }
 
     // ---------------------------------------------------------------- save slots

@@ -14,14 +14,14 @@ public sealed class NametagHud : MonoBehaviour
     private Font font;
     [SerializeField, Tooltip("Shown/hidden as a whole; contains the labels.")]
     private GameObject root;
-    [SerializeField, Tooltip("Shows the aimed object's Nametag name or the aimed player's Steam name.")]
+    [SerializeField, Tooltip("Shows the aimed object's Nametag name or the aimed player's name.")]
     private Text nameText;
     [SerializeField, Tooltip("Shows the interaction prompt of a usable object. Optional.")]
     private Text promptText;
 
     [Tooltip("Show the interaction prompt line for usable objects.")]
     public bool showPrompt = true;
-    [Tooltip("Prompt line format; {0} is the object's prompt (e.g. \"Invite Steam friends\"), {1} the local player's primary Interact key (follows rebinds).")]
+    [Tooltip("Prompt line format; {0} is the object's prompt (e.g. \"Copy join code\"), {1} the local player's primary Interact key (follows rebinds).")]
     public string promptFormat = "[{1}] {0}";
 
     public Font Font

@@ -26,7 +26,7 @@ public sealed class PauseMenuTests
     {
         previousTransport = Transport.active;
         previousListen = NetworkServer.listen;
-        SteamBootstrap.SkipSteamInitialization = true;
+        ServicesBootstrap.SkipInitialization = true;
     }
 
     [UnityTearDown]
@@ -45,7 +45,7 @@ public sealed class PauseMenuTests
             Object.DestroyImmediate(pauseObject);
         if (ground != null)
             Object.DestroyImmediate(ground);
-        foreach (SteamBootstrap bootstrap in Object.FindObjectsByType<SteamBootstrap>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (ServicesBootstrap bootstrap in Object.FindObjectsByType<ServicesBootstrap>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             Object.DestroyImmediate(bootstrap.gameObject);
 
         Scene menu = SceneManager.GetSceneByName(MenuLaunch.MenuSceneName);
@@ -59,7 +59,7 @@ public sealed class PauseMenuTests
         }
 
         MenuLaunch.TakeNotice();
-        SteamBootstrap.SkipSteamInitialization = false;
+        ServicesBootstrap.SkipInitialization = false;
         PlayerControlLock.ReleaseAll();
         HudVisibility.ShowAll();
         PlayerPersistence.ResetLocalPlayerState();

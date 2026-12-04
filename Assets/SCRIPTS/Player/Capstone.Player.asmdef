@@ -7,8 +7,11 @@
         "Capstone.Audio",
         "Unity.InputSystem",
         "Unity.ugui",
-        "FizzySteamworks",
-        "com.rlabrecque.steamworks.net",
+        "Unity.Services.Core",
+        "Unity.Services.Authentication",
+        "Unity.Services.Multiplayer",
+        "Unity.Networking.Transport",
+        "Unity.Collections",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
     ]

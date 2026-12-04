@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// Local map panel on the PlayerHud, toggled with Player/Map (Tab). It draws the active scene's <see cref="MapManager"/>
 /// street through <see cref="MapGraphic"/> with the local player as a dot, updating live while open. The player can keep
 /// moving while it is open. Without a built map (e.g. at base) it shows <see cref="noMapMessage"/>. It closes when no
-/// local player exists, controls are locked (menus, travel, death), the HUD is hidden or the Steam overlay opens.
+/// local player exists, controls are locked (menus, travel, death), or the HUD is hidden.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class MapScreen : MonoBehaviour
@@ -45,8 +45,7 @@ public sealed class MapScreen : MonoBehaviour
     public string JeepneyLabel => jeepneyLabel;
 
     private static bool CanShow =>
-        NetworkClient.active && NetworkClient.localPlayer != null && !PlayerTrance.IsInTrance(NetworkClient.localPlayer) && !PlayerControlLock.IsLocked && !HudVisibility.Hidden &&
-        (SteamSession.Instance == null || !SteamSession.Instance.OverlayActive);
+        NetworkClient.active && NetworkClient.localPlayer != null && !PlayerTrance.IsInTrance(NetworkClient.localPlayer) && !PlayerControlLock.IsLocked && !HudVisibility.Hidden;
 
     private static MapManager CurrentMap => MapManager.Active != null && MapManager.Active.IsBuilt && MapManager.Active.BlockCount > 0
         ? MapManager.Active : null;
